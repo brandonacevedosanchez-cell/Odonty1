@@ -518,6 +518,9 @@
   display: grid;
   gap: 14px;
   min-width: 0;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
 }
 
 .tooth-surface-selector__heading {
@@ -663,8 +666,8 @@
 
 .tooth-surface-legend {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  gap: 7px 8px;
   margin: 0;
   padding: 0;
   list-style: none;

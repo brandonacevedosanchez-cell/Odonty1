@@ -1,4 +1,5 @@
 // Reglas del formulario del odontograma.
+// `cups_code` solo aplica cuando se registra un procedimiento (`procedure_code`).
 
 export const EMPTY_ODONTOGRAM_FORM = Object.freeze({
   appointment_id: '',
