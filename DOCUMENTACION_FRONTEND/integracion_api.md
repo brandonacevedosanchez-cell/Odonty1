@@ -175,6 +175,12 @@ cambiar o quitar el procedimiento se limpia la selección CUPS. Para el diente c
 sin procedimiento. Los errores 400 y 422 del par procedimiento/CUPS se muestran junto al campo que
 corresponde.
 
+`cups_code` es obligatorio cuando se envía `procedure_code` y debe ser un código CUPS vigente (cualquiera,
+también fuera de los marcados como odontológicos). Sin procedimiento no se muestra ni se envía, y al cambiar
+o quitar el procedimiento se limpia. `OdontogramEntryOut` incluye `cups_code` y `cups_name`, que pueden venir
+en `null` en registros anteriores o sin procedimiento. Los errores 400 (`cups_code invalido o no vigente`) y
+422 (`cups_code es obligatorio…`, `cups_code solo aplica…`) se muestran junto al campo CUPS.
+
 ### Notificaciones (`/notifications`)
 
 | Método y ruta | Autorización | Uso | Parámetros / cuerpo |
