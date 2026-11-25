@@ -32,12 +32,13 @@ export function normalizeCupsQuery(value) {
  * `q` debe tener entre 2 y 100 caracteres; limit máximo 50.
  * Devuelve list[CupsOut].
  */
-export const searchCups = ({ q, dentalOnly = true, limit = CUPS_LIMIT_DEFAULT } = {}) => {
+export const searchCups = ({ q, dentalOnly = true, limit = CUPS_LIMIT_DEFAULT, signal } = {}) => {
   const query = normalizeCupsQuery(q);
   if (query.length < CUPS_QUERY_MIN_LENGTH) return Promise.resolve([]);
   const safeLimit = Math.max(1, Math.min(CUPS_LIMIT_MAX, Number(limit) || CUPS_LIMIT_DEFAULT));
   return request(
     `/catalogs/cups${buildQuery({ q: query, dental_only: dentalOnly, limit: safeLimit })}`,
+    { signal },
   );
 };
 

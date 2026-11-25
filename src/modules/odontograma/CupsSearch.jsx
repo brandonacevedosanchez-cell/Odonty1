@@ -30,9 +30,10 @@ export default function CupsSearch({
   const [selected, setSelected] = useState(null);
   const [dentalOnly, setDentalOnly] = useState(true);
   const rootRef = useRef(null);
+  const searchControllerRef = useRef(null);
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 350);
+    const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300);
     return () => clearTimeout(timer);
   }, [query]);
 
@@ -58,26 +59,31 @@ export default function CupsSearch({
     if (!open || debouncedQuery.length < CUPS_QUERY_MIN_LENGTH) {
       setResults([]);
       setSearchError('');
+      setLoading(false);
       return undefined;
     }
     let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setSearchError('');
-    searchCups({ q: debouncedQuery, dentalOnly })
+    searchCups({ q: debouncedQuery, dentalOnly, signal: controller.signal })
       .then((items) => {
         if (active) setResults(Array.isArray(items) ? items : []);
       })
       .catch((searchFailure) => {
-        if (active) {
+        if (active && !controller.signal.aborted) {
           setResults([]);
           setSearchError(getErrorMessage(searchFailure));
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && !controller.signal.aborted) setLoading(false);
       });
+    searchControllerRef.current = controller;
     return () => {
       active = false;
+      controller.abort();
+      if (searchControllerRef.current === controller) searchControllerRef.current = null;
     };
   }, [open, debouncedQuery, dentalOnly]);
 
@@ -121,7 +127,12 @@ export default function CupsSearch({
           type="search"
           value={displayValue}
           onChange={(event) => {
-            setQuery(event.target.value);
+            const nextQuery = event.target.value;
+            searchControllerRef.current?.abort();
+            setResults([]);
+            setSearchError('');
+            setLoading(nextQuery.trim().length >= CUPS_QUERY_MIN_LENGTH);
+            setQuery(nextQuery);
             setOpen(true);
             if (selected) setSelected(null);
             if (value) onChange('');

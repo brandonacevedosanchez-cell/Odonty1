@@ -53,6 +53,26 @@ test('GET /catalogs/cups/{code} codifica el código', async () => {
   assert.equal(calls[0].path, '/catalogs/cups/2321');
 });
 
+test('searchCups propaga y respeta la cancelación de búsquedas obsoletas', async () => {
+  const controller = new AbortController();
+  let fetchSignal;
+  globalThis.fetch = async (_url, init) => {
+    fetchSignal = init.signal;
+    return new Promise((_resolve, reject) => {
+      init.signal.addEventListener('abort', () => {
+        const error = new Error('aborted');
+        error.name = 'AbortError';
+        reject(error);
+      }, { once: true });
+    });
+  };
+
+  const pending = searchCups({ q: 'caries', signal: controller.signal });
+  controller.abort();
+  await assert.rejects(() => pending, (error) => error.status === 0 && error.code === 'ABORTED');
+  assert.equal(fetchSignal.aborted, true);
+});
+
 test('GET /catalogs/cie10 envía q, dental_only y limit', async () => {
   await searchCie10({ q: '  caries  ' });
   await searchCie10({ q: 'K02.1', dentalOnly: false, limit: 500 });
