@@ -7,9 +7,10 @@ import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
 import { CLINICAL_TEXT_MIN_LENGTH } from '../../constants/apiValues.js';
-import { listAppointments } from '../../services/appointmentsService.js';
+import { appointmentStatusLabel, listAppointments } from '../../services/appointmentsService.js';
 import { createClinicalEntry, getClinicalEntry, listClinicalHistory } from '../../services/clinicalHistoryService.js';
 import { listPatients } from '../../services/patientsService.js';
+import { evaluateRegistrationWindow } from '../../utils/appointmentWindow.js';
 import { isValidCie10Code, normalizeCie10Code } from '../../utils/cie10.js';
 import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { formatDateTime } from '../../utils/format.js';
@@ -93,6 +94,14 @@ export default function ClinicalHistoryPage() {
     () => (Array.isArray(appointmentsQuery.data) ? appointmentsQuery.data : []),
     [appointmentsQuery.data],
   );
+  const selectedAppointment = useMemo(
+    () => appointments.find((appointment) => String(appointment.id) === String(values.appointment_id)) ?? null,
+    [appointments, values.appointment_id],
+  );
+  const registrationWindow = useMemo(
+    () => (selectedAppointment ? evaluateRegistrationWindow(selectedAppointment) : null),
+    [selectedAppointment],
+  );
 
   function choosePatient(patient) {
     setSelected(patient);
@@ -126,6 +135,11 @@ export default function ClinicalHistoryPage() {
     setFieldErrors({});
     if (!values.appointment_id) {
       setFormError('Selecciona la cita que se está atendiendo: solo se permite una entrada por cita.');
+      return;
+    }
+    const windowState = selectedAppointment ? evaluateRegistrationWindow(selectedAppointment) : null;
+    if (windowState && !windowState.allowed) {
+      setFormError(windowState.reason);
       return;
     }
     const missing = REQUIRED_FIELDS.find(([field]) => String(values[field] ?? '').trim().length < CLINICAL_TEXT_MIN_LENGTH);
@@ -253,6 +267,7 @@ export default function ClinicalHistoryPage() {
                   onChange={(event) => {
                     setValues((v) => ({ ...v, appointment_id: event.target.value }));
                     setFieldErrors((current) => ({ ...current, appointment_id: '' }));
+                    setFormError('');
                   }}
                   disabled={saving || appointmentsQuery.loading}
                   required
@@ -260,7 +275,7 @@ export default function ClinicalHistoryPage() {
                   <option value="">Selecciona una cita</option>
                   {appointments.map((appointment) => (
                     <option key={appointment.id} value={appointment.id}>
-                      {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)} · {appointment.reason || 'Sin motivo'}
+                      {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)} · {appointment.reason || 'Sin motivo'} · {appointmentStatusLabel(appointment.status)}
                     </option>
                   ))}
                 </select>
@@ -270,6 +285,9 @@ export default function ClinicalHistoryPage() {
                   <span className="field__hint">No hay citas disponibles. Crea una cita antes de registrar la consulta.</span>
                 )}
               </label>
+              {registrationWindow && !registrationWindow.allowed && (
+                <Alert type="warning">{registrationWindow.reason}</Alert>
+              )}
               <div className="field">
                 <span className="field__label">Diagnóstico (CIE-10)</span>
                 <Cie10Search
@@ -307,7 +325,7 @@ export default function ClinicalHistoryPage() {
               </div>
               <div className="form__actions">
                 <button type="button" className="btn btn--secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancelar</button>
-                <button type="submit" className="btn btn--primary" disabled={saving}>
+                <button type="submit" className="btn btn--primary" disabled={saving || Boolean(registrationWindow && !registrationWindow.allowed)}>
                   {saving ? <Spinner size={16} /> : <Icon name="file-text" size={16} />}
                   {saving ? 'Guardando…' : 'Guardar consulta'}
                 </button>

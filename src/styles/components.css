@@ -475,6 +475,12 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
   border-color: var(--blue-200);
 }
 
+.alert--warning {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: #fde68a;
+}
+
 .toast-region {
   position: fixed;
   right: 20px;

@@ -6,7 +6,7 @@ import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
-import { listAppointments } from '../../services/appointmentsService.js';
+import { appointmentStatusLabel, listAppointments } from '../../services/appointmentsService.js';
 import {
   createOdontogramEntry,
   getOdontogramCatalogs,
@@ -14,6 +14,7 @@ import {
   getOdontogramHistory,
 } from '../../services/odontogramService.js';
 import { listPatients } from '../../services/patientsService.js';
+import { evaluateRegistrationWindow } from '../../utils/appointmentWindow.js';
 import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { formatDateTime } from '../../utils/format.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
@@ -116,6 +117,14 @@ export default function OdontogramPage() {
     () => (Array.isArray(appointmentsQuery.data) ? appointmentsQuery.data : []),
     [appointmentsQuery.data],
   );
+  const selectedAppointment = useMemo(
+    () => appointments.find((appointment) => String(appointment.id) === String(values.appointment_id)) ?? null,
+    [appointments, values.appointment_id],
+  );
+  const registrationWindow = useMemo(
+    () => (selectedAppointment ? evaluateRegistrationWindow(selectedAppointment) : null),
+    [selectedAppointment],
+  );
 
   const odontogramCatalogsQuery = useAsync(
     () => loadOdontogramCatalogs(getOdontogramCatalogs),
@@ -164,6 +173,11 @@ export default function OdontogramPage() {
     }
     if (!values.appointment_id) {
       setFieldErrors({ appointment_id: 'Selecciona la cita asociada al hallazgo.' });
+      return;
+    }
+    const windowState = selectedAppointment ? evaluateRegistrationWindow(selectedAppointment) : null;
+    if (windowState && !windowState.allowed) {
+      setFormError(windowState.reason);
       return;
     }
     const selectionError = validateOdontogramSelection(values);
@@ -457,11 +471,11 @@ export default function OdontogramPage() {
                           {formError && <Alert type="error">{formError}</Alert>}
                           <label className="field">
                             <span className="field__label">Cita asociada</span>
-                            <select className="input" value={values.appointment_id} onChange={(event) => { setValues((v) => ({ ...v, appointment_id: event.target.value })); setFieldErrors((current) => ({ ...current, appointment_id: '' })); }} disabled={saving} required>
+                            <select className="input" value={values.appointment_id} onChange={(event) => { setValues((v) => ({ ...v, appointment_id: event.target.value })); setFieldErrors((current) => ({ ...current, appointment_id: '' })); setFormError(''); }} disabled={saving} required>
                               <option value="">Selecciona una cita</option>
                               {appointments.map((appointment) => (
                                 <option key={appointment.id} value={appointment.id}>
-                                  {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)}
+                                  {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)} · {appointmentStatusLabel(appointment.status)}
                                 </option>
                               ))}
                             </select>
@@ -470,6 +484,9 @@ export default function OdontogramPage() {
                               <span className="field__hint">El paciente no tiene citas activas.</span>
                             )}
                           </label>
+                          {registrationWindow && !registrationWindow.allowed && (
+                            <Alert type="warning">{registrationWindow.reason}</Alert>
+                          )}
                           {odontogramCatalogsQuery.loading && (
                             <span className="field__hint" role="status">Cargando hallazgos y procedimientos…</span>
                           )}
@@ -540,7 +557,7 @@ export default function OdontogramPage() {
                             <textarea className="input module-textarea" value={values.notes} onChange={(event) => { setValues((v) => ({ ...v, notes: event.target.value })); setFieldErrors((current) => ({ ...current, notes: '' })); }} disabled={saving} maxLength={500} />
                             <FieldError error={fieldErrors.notes} />
                           </label>
-                          <button type="submit" className="btn btn--primary" disabled={saving}>
+                          <button type="submit" className="btn btn--primary" disabled={saving || Boolean(registrationWindow && !registrationWindow.allowed)}>
                             {saving ? <Spinner size={16} /> : <Icon name="tooth" size={16} />}
                             {saving ? 'Guardando…' : 'Guardar hallazgo'}
                           </button>
