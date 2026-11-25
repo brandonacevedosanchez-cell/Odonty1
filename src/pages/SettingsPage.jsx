@@ -10,6 +10,7 @@ import { PREVIEW_MODE } from '../config/preview.js';
 import { disableMfa, enableMfa, setupMfa } from '../services/authService.js';
 import { getErrorMessage } from '../utils/errors.js';
 import { createQrMatrix } from '../utils/qr.js';
+import ClinicSettings from '../modules/clinicas/ClinicSettings.jsx';
 
 function Row({ label, children }) {
   return (
@@ -129,6 +130,8 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Configuración de la cuenta" description="Consulta tus datos, actualiza tu contraseña y protege tu cuenta con MFA." />
+
+      <ClinicSettings />
 
       <div className="grid grid--two">
         <section className="panel">

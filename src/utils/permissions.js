@@ -14,6 +14,7 @@ export const PERMISSIONS = Object.freeze({
   USERS_MANAGE_ACTIVE: 'users.manage_active',
   AUDIT_VIEW: 'audit.view',
   CLINICS_REVIEW: 'clinics.review',
+  CLINIC_SETTINGS: 'clinic.settings',
   // Pacientes
   PATIENTS_VIEW: 'patients.view',
   PATIENTS_CREATE: 'patients.create',
@@ -47,6 +48,7 @@ export const PERMISSION_LABELS = {
   [PERMISSIONS.USERS_MANAGE_ACTIVE]: 'Activar/desactivar cuentas',
   [PERMISSIONS.AUDIT_VIEW]: 'Consultar auditoría',
   [PERMISSIONS.CLINICS_REVIEW]: 'Revisar clínicas',
+  [PERMISSIONS.CLINIC_SETTINGS]: 'Configurar la clínica',
   [PERMISSIONS.PATIENTS_VIEW]: 'Consultar pacientes',
   [PERMISSIONS.PATIENTS_CREATE]: 'Registrar pacientes',
   [PERMISSIONS.PATIENTS_EDIT]: 'Editar pacientes',
@@ -92,6 +94,7 @@ export const ROLE_PERMISSIONS = {
     PERMISSIONS.USERS_EDIT,
     PERMISSIONS.USERS_MANAGE_ROLE,
     PERMISSIONS.USERS_MANAGE_ACTIVE,
+    PERMISSIONS.CLINIC_SETTINGS,
     PERMISSIONS.PATIENTS_VIEW,
     PERMISSIONS.PATIENTS_CREATE,
     PERMISSIONS.PATIENTS_EDIT,
@@ -140,7 +143,7 @@ export const ROLE_DESCRIPTIONS = {
   [ROLES.SUPER_ADMIN]:
     'Todos los permisos: administra usuarios, revisa clínicas, consulta la auditoría y accede a los módulos clínicos de todas las clínicas.',
   [ROLES.ADMIN]:
-    'Administra usuarios de su clínica y accede a pacientes, citas, historia clínica, odontograma, facturación y notificaciones.',
+    'Administra usuarios y la configuración REPS de su clínica, y accede a pacientes, citas, historia clínica, odontograma, facturación y notificaciones.',
   [ROLES.ODONTOLOGO]:
     'Acceso a pacientes, agenda, historia clínica y odontograma. Puede registrar consultas y hallazgos clínicos.',
   [ROLES.RECEPCIONISTA]:

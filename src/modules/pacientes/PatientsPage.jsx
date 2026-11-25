@@ -5,6 +5,7 @@ import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import {
   buildPatientUpdate,
   checkPatient,
@@ -31,8 +32,10 @@ import PatientClinicalFields, {
   DOCUMENT_TYPES,
   EpsField,
   GenderField,
+  PatientMinistryFields,
   RequiredMark,
 } from './PatientClinicalFields.jsx';
+import { validatePatientMinistryFields } from '../../utils/ministryFields.js';
 
 const LIMIT = 10;
 const OPTIONAL_TEXT_LIMITS = {
@@ -56,6 +59,11 @@ const EMPTY_CREATE = {
   birth_date: '',
   gender: '',
   eps: '',
+  eps_code: '',
+  residence_municipality_code: '',
+  occupation: '',
+  ethnicity: '',
+  disability: '',
   guardian_full_name: '',
   guardian_document_number: '',
   guardian_phone: '',
@@ -76,6 +84,11 @@ const EMPTY_EDIT = {
   blood_type: '',
   address: '',
   eps: '',
+  eps_code: '',
+  residence_municipality_code: '',
+  occupation: '',
+  ethnicity: '',
+  disability: '',
   guardian_full_name: '',
   guardian_document_number: '',
   guardian_phone: '',
@@ -119,6 +132,7 @@ function guardianErrors(values, minor) {
 export default function PatientsPage() {
   const toast = useToast();
   const { can } = usePermissions();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.PATIENTS_VIEW);
   const canCreate = can(PERMISSIONS.PATIENTS_CREATE);
   const canEdit = can(PERMISSIONS.PATIENTS_EDIT);
@@ -186,6 +200,7 @@ export default function PatientsPage() {
       birth_date: validateBirthDate(values.birth_date),
       gender: validateRequired(values.gender, 'El sexo'),
       eps: validateOptionalText(values.eps, OPTIONAL_TEXT_LIMITS.eps, 'La EPS'),
+      ...validatePatientMinistryFields(values),
       guardian_full_name: validateOptionalText(
         values.guardian_full_name,
         OPTIONAL_TEXT_LIMITS.guardian_full_name,
@@ -221,6 +236,7 @@ export default function PatientsPage() {
     gender: validateRequired(editValues.gender, 'El sexo'),
     eps: validateOptionalText(editValues.eps, OPTIONAL_TEXT_LIMITS.eps, 'La EPS'),
     address: validateOptionalText(editValues.address, OPTIONAL_TEXT_LIMITS.address, 'La dirección'),
+    ...validatePatientMinistryFields(editValues),
     guardian_full_name: validateOptionalText(
       editValues.guardian_full_name,
       OPTIONAL_TEXT_LIMITS.guardian_full_name,
@@ -322,7 +338,7 @@ export default function PatientsPage() {
 
   async function handleCreate(event) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || subscriptionReadOnly) return;
     setTouched({ all: true });
     setFormError('');
     setServerErrors({});
@@ -363,6 +379,11 @@ export default function PatientsPage() {
         birth_date: values.birth_date,
         gender: values.gender,
         eps: values.eps || undefined,
+        eps_code: values.eps_code.trim() || undefined,
+        residence_municipality_code: values.residence_municipality_code.trim() || undefined,
+        occupation: values.occupation.trim() || undefined,
+        ethnicity: values.ethnicity || undefined,
+        disability: values.disability || undefined,
         allergies: values.allergies || undefined,
         current_medications: values.current_medications || undefined,
         medical_conditions: values.medical_conditions || undefined,
@@ -433,7 +454,7 @@ export default function PatientsPage() {
 
   async function handleUpdate(event) {
     event.preventDefault();
-    if (!selected || editSaving) return;
+    if (!selected || editSaving || subscriptionReadOnly) return;
     setEditError('');
     setEditFieldErrors({});
     if (Object.values(editErrors).some(Boolean)) return;
@@ -668,6 +689,18 @@ export default function PatientsPage() {
               </div>
             </div>
 
+            <PatientMinistryFields
+              values={values}
+              onChange={updateField}
+              disabled={saving}
+              errors={Object.fromEntries(
+                Object.entries(errors).filter(([field, message]) => (
+                  ['eps_code', 'residence_municipality_code', 'occupation', 'ethnicity', 'disability'].includes(field)
+                  && message
+                )),
+              )}
+            />
+
             {createIsMinor && (
               <>
                 <div className="module-muted form-group-title">
@@ -732,7 +765,7 @@ export default function PatientsPage() {
               <button type="button" className="btn btn--secondary" onClick={() => setFormOpen(false)} disabled={saving}>
                 Cancelar
               </button>
-              <button type="submit" className="btn btn--primary" disabled={saving}>
+              <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly}>
                 {saving ? <Spinner size={16} /> : <Icon name="user-plus" size={17} />}
                 {saving ? 'Guardando…' : 'Guardar paciente'}
               </button>
@@ -815,12 +848,13 @@ export default function PatientsPage() {
                   requireBirthDate
                   requireGender
                   isMinor={editIsMinor}
+                  showMinistryFields
                 />
               </div>
 
               {canEdit && (
                 <div className="form__actions">
-                  <button type="submit" className="btn btn--primary" disabled={editSaving}>
+                  <button type="submit" className="btn btn--primary" disabled={editSaving || subscriptionReadOnly}>
                     {editSaving ? <Spinner size={16} /> : <Icon name="check" size={16} />}
                     {editSaving ? 'Guardando…' : 'Guardar cambios'}
                   </button>

@@ -14,6 +14,7 @@ import { clampApiListLimit, clampApiListOffset } from '../utils/pagination.js';
  * @property {string} document_number
  * @property {string} phone_number
  * @property {'super_admin'|'admin'|'odontologo'|'recepcionista'} role_name
+ * @property {string|null} professional_registry
  * @property {boolean} is_active
  * @property {boolean} must_change_password
  */
@@ -37,22 +38,25 @@ export async function listUsers({ search = '', role = '', isActive = '', limit =
 }
 
 /** POST /users (permiso users.create). El backend genera y envía por correo la contraseña temporal. */
-export const createUser = ({ email, document_number, full_name, phone_number, role }) =>
+export const createUser = ({ email, document_number, full_name, phone_number, role, professional_registry }) =>
   PREVIEW_MODE
     ? Promise.reject(previewWriteError())
     : request('/users', {
         method: 'POST',
-        body: { email, document_number, full_name, phone_number, role },
+        body: Object.fromEntries(
+          Object.entries({ email, document_number, full_name, phone_number, role, professional_registry })
+            .filter(([, value]) => value !== undefined && value !== null && value !== ''),
+        ),
       });
 
-/** PATCH /users/{id} (permiso users.edit). Solo email, teléfono y nombre completo. */
-export const updateUser = (userId, { email, phone_number, full_name }) =>
+/** PATCH /users/{id} (permiso users.edit). */
+export const updateUser = (userId, { email, phone_number, full_name, professional_registry }) =>
   PREVIEW_MODE
     ? Promise.reject(previewWriteError())
     : request(`/users/${encodeURIComponent(userId)}`, {
         method: 'PATCH',
         body: Object.fromEntries(
-          Object.entries({ email, phone_number, full_name })
+          Object.entries({ email, phone_number, full_name, professional_registry })
             .filter(([, value]) => value !== undefined)
             .map(([key, value]) => [key, value === '' ? null : value]),
         ),

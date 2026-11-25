@@ -6,10 +6,12 @@ import Icon from '../../components/Icon.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { usePermissions } from '../../hooks/usePermissions.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { SLOW_SERVER_MESSAGE, useSlowLoading } from '../../hooks/useSlowLoading.js';
 import { createUser } from '../../services/usersService.js';
 import { ApiError, getErrorMessage } from '../../utils/errors.js';
 import { roleLabel } from '../../utils/permissions.js';
+import { validateProfessionalRegistry } from '../../utils/ministryFields.js';
 import { PREVIEW_MODE } from '../../config/preview.js';
 import {
   hasErrors,
@@ -19,12 +21,20 @@ import {
   validateRole,
 } from '../../utils/validators.js';
 
-const EMPTY = { full_name: '', email: '', document_number: '', phone_number: '', role: '' };
+const EMPTY = {
+  full_name: '',
+  email: '',
+  document_number: '',
+  phone_number: '',
+  role: '',
+  professional_registry: '',
+};
 
 export default function CreateUserPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const { assignableRoles } = usePermissions();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const [values, setValues] = useState(EMPTY);
   const [touched, setTouched] = useState({});
   const [serverErrors, setServerErrors] = useState({});
@@ -46,6 +56,9 @@ export default function CreateUserPage() {
     document_number: validateRequired(values.document_number, 'El número de documento'),
     phone_number: validateRequired(values.phone_number, 'El teléfono'),
     role: validateRole(values.role, assignableRoles),
+    professional_registry: values.role === 'odontologo'
+      ? validateProfessionalRegistry(values.professional_registry)
+      : '',
   };
   const showError = (field) => serverErrors[field] || (touched[field] || touched.all ? errors[field] : '');
 
@@ -66,14 +79,19 @@ export default function CreateUserPage() {
   }
 
   const update = (field) => (event) => {
-    setValues((current) => ({ ...current, [field]: event.target.value }));
+    const value = event.target.value;
+    setValues((current) => ({
+      ...current,
+      [field]: value,
+      ...(field === 'role' && value !== 'odontologo' ? { professional_registry: '' } : {}),
+    }));
     setServerErrors((current) => ({ ...current, [field]: '' }));
   };
   const blur = (field) => () => setTouched((current) => ({ ...current, [field]: true }));
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || subscriptionReadOnly) return;
     setTouched({ all: true });
     setFormError('');
     if (hasErrors(errors)) return;
@@ -86,6 +104,9 @@ export default function CreateUserPage() {
         document_number: values.document_number.trim(),
         phone_number: values.phone_number.trim(),
         role: values.role,
+        professional_registry: values.role === 'odontologo'
+          ? values.professional_registry.trim() || undefined
+          : undefined,
       });
       toast.success('Trabajador creado. Debe revisar su correo para obtener la contraseña temporal.');
       // Al volver al listado se consulta de nuevo GET /users, por lo que aparece actualizado.
@@ -185,12 +206,24 @@ export default function CreateUserPage() {
               </option>
             ))}
           </SelectField>
+          {values.role === 'odontologo' && (
+            <TextField
+              label="Registro profesional (ReTHUS)"
+              value={values.professional_registry}
+              onChange={update('professional_registry')}
+              onBlur={blur('professional_registry')}
+              error={showError('professional_registry')}
+              autoComplete="off"
+              maxLength={20}
+              disabled={submitting}
+            />
+          )}
 
           <div className="form__actions">
             <Link to="/usuarios" className="btn btn--secondary" aria-disabled={submitting}>
               Cancelar
             </Link>
-            <button type="submit" className="btn btn--primary" disabled={submitting}>
+            <button type="submit" className="btn btn--primary" disabled={submitting || subscriptionReadOnly}>
               {submitting ? <Spinner size={16} /> : <Icon name="user-plus" size={17} />}
               {submitting ? 'Creando…' : 'Crear trabajador'}
             </button>

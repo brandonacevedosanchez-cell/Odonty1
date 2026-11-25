@@ -57,7 +57,7 @@ export default function UsersTable({ users, onChangeRole, onEdit, onToggleActive
                       className="btn btn--ghost btn--sm"
                       onClick={() => onEdit(u)}
                       disabled={!canEditUser}
-                      title={readOnly ? 'Deshabilitado en la vista previa' : canEditUser ? 'Editar datos del trabajador' : 'No puedes editar este usuario'}
+                      title={readOnly ? 'Deshabilitado en modo de solo lectura' : canEditUser ? 'Editar datos del trabajador' : 'No puedes editar este usuario'}
                       aria-label={`Editar ${u.full_name}`}
                     >
                       <Icon name="edit" size={15} /> Editar
@@ -67,7 +67,7 @@ export default function UsersTable({ users, onChangeRole, onEdit, onToggleActive
                       className="btn btn--ghost btn--sm"
                       onClick={() => onChangeRole(u)}
                       disabled={!canChangeRole}
-                      title={readOnly ? 'Deshabilitado en la vista previa de solo lectura' : canChangeRole ? 'Cambiar el rol de este usuario' : access.reason || 'No hay roles disponibles para asignar.'}
+                      title={readOnly ? 'Deshabilitado en modo de solo lectura' : canChangeRole ? 'Cambiar el rol de este usuario' : access.reason || 'No hay roles disponibles para asignar.'}
                       aria-label={`Cambiar rol de ${u.full_name}`}
                     >
                       <Icon name="shield" size={15} /> Rol
@@ -79,7 +79,7 @@ export default function UsersTable({ users, onChangeRole, onEdit, onToggleActive
                       disabled={!canToggleActive}
                       title={
                         readOnly
-                          ? 'Deshabilitado en la vista previa de solo lectura'
+                          ? 'Deshabilitado en modo de solo lectura'
                           : isSelf
                             ? 'No puedes desactivar tu propia cuenta'
                             : isSuperAdmin

@@ -15,6 +15,7 @@ export default function ClarificationDialog({
   recordLabel = '',
   loading = false,
   error = '',
+  confirmDisabled = false,
   onCancel,
   onSubmit,
 }) {
@@ -48,6 +49,7 @@ export default function ClarificationDialog({
       title="Nota aclaratoria"
       confirmLabel={loading ? 'Guardando…' : 'Guardar nota'}
       loading={loading}
+      confirmDisabled={confirmDisabled}
       error={validationError || error}
       initialFocusRef={textRef}
       onConfirm={handleSubmit}

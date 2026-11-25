@@ -8,7 +8,7 @@ import { roleLabel } from '../../utils/permissions.js';
  * Cambio de rol con confirmación: identifica al trabajador y muestra el rol actual y el nuevo.
  * El resultado final lo decide el backend; si rechaza, el error se muestra aquí y no se tocan los datos.
  */
-export default function ChangeRoleDialog({ target, roleOptions, loading, error, fieldError, onConfirm, onCancel }) {
+export default function ChangeRoleDialog({ target, roleOptions, loading, error, fieldError, readOnly = false, onConfirm, onCancel }) {
   const [newRole, setNewRole] = useState('');
   const [dismissedError, setDismissedError] = useState(false);
 
@@ -25,7 +25,7 @@ export default function ChangeRoleDialog({ target, roleOptions, loading, error, 
       title="Cambiar rol"
       confirmLabel="Confirmar cambio"
       loading={loading}
-      confirmDisabled={!newRole}
+      confirmDisabled={!newRole || readOnly}
       error={error}
       onCancel={onCancel}
       onConfirm={() => newRole && onConfirm(newRole)}

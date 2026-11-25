@@ -8,6 +8,7 @@ import {
   PATIENT_GENDERS,
 } from '../../constants/apiValues.js';
 import { EPS_OPTIONS, EPS_SELECT_OPTIONS } from '../../constants/eps.js';
+import { PATIENT_DISABILITIES, PATIENT_ETHNICITIES } from '../../utils/ministryFields.js';
 
 export const DOCUMENT_TYPES = PATIENT_DOCUMENT_TYPES;
 export const BLOOD_TYPES = PATIENT_BLOOD_TYPES;
@@ -78,6 +79,83 @@ const ALERT_FIELDS = [
   ['medical_conditions', 'Condiciones médicas'],
 ];
 
+export function PatientMinistryFields({ values, onChange, disabled = false, errors = {} }) {
+  const fieldError = (name) => <FieldError error={errors[name]} />;
+  const codeField = (name) => ({
+    value: values[name] ?? '',
+    onChange: (event) => onChange(name, event.target.value.replace(/\D/g, '').slice(0, 5)),
+    disabled,
+    inputMode: 'numeric',
+    maxLength: 5,
+  });
+
+  return (
+    <details className="form-collapsible module-form-grid__wide">
+      <summary>
+        <Icon name="info" size={16} /> Datos para el Ministerio (opcional)
+      </summary>
+      <div className="module-form-grid form-collapsible__body">
+        <label className="field">
+          <span className="field__label">Código EPS</span>
+          <input
+            className="input"
+            value={values.eps_code ?? ''}
+            onChange={(event) => onChange('eps_code', event.target.value.toUpperCase())}
+            disabled={disabled}
+            maxLength={10}
+            autoComplete="off"
+          />
+          <FieldError error={errors.eps_code} />
+        </label>
+        <label className="field">
+          <span className="field__label">Municipio de residencia (DIVIPOLA)</span>
+          <input className="input" {...codeField('residence_municipality_code')} />
+          <FieldError error={errors.residence_municipality_code} />
+        </label>
+        <label className="field">
+          <span className="field__label">Ocupación</span>
+          <input
+            className="input"
+            value={values.occupation ?? ''}
+            onChange={(event) => onChange('occupation', event.target.value)}
+            disabled={disabled}
+            maxLength={100}
+          />
+          <FieldError error={errors.occupation} />
+        </label>
+        <label className="field">
+          <span className="field__label">Etnia</span>
+          <select
+            className="input"
+            value={values.ethnicity ?? ''}
+            onChange={(event) => onChange('ethnicity', event.target.value)}
+            disabled={disabled}
+            aria-invalid={errors.ethnicity ? 'true' : undefined}
+          >
+            <option value="">Sin dato</option>
+            {PATIENT_ETHNICITIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          {fieldError('ethnicity')}
+        </label>
+        <label className="field">
+          <span className="field__label">Discapacidad</span>
+          <select
+            className="input"
+            value={values.disability ?? ''}
+            onChange={(event) => onChange('disability', event.target.value)}
+            disabled={disabled}
+            aria-invalid={errors.disability ? 'true' : undefined}
+          >
+            <option value="">Sin dato</option>
+            {PATIENT_DISABILITIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          {fieldError('disability')}
+        </label>
+      </div>
+    </details>
+  );
+}
+
 /**
  * Campos clínicos de PatientCreateIn y PatientUpdateIn.
  * Los cuatro datos del responsable solo se muestran (y se exigen) cuando el
@@ -94,6 +172,7 @@ export default function PatientClinicalFields({
   requireBirthDate = false,
   requireGender = false,
   isMinor: isMinorPatient = false,
+  showMinistryFields = false,
   errors = {},
 }) {
   const fieldError = (name) => <FieldError error={errors[name]} />;
@@ -236,6 +315,14 @@ export default function PatientClinicalFields({
           <textarea className="input module-textarea" placeholder="Opcional" {...field('notes')} />
           {fieldError('notes')}
         </label>
+      )}
+      {showMinistryFields && (
+        <PatientMinistryFields
+          values={values}
+          onChange={onChange}
+          disabled={disabled}
+          errors={errors}
+        />
       )}
     </>
   );

@@ -8,6 +8,7 @@ import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { CLINICAL_TEXT_MIN_LENGTH } from '../../constants/apiValues.js';
 import { appointmentStatusLabel, listAppointments } from '../../services/appointmentsService.js';
 import {
@@ -58,6 +59,7 @@ function patientLabel(patient) {
 export default function ClinicalHistoryPage() {
   const toast = useToast();
   const { can } = usePermissions();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.CLINICAL_HISTORY_VIEW);
   const canCreate = can(PERMISSIONS.CLINICAL_HISTORY_CREATE);
 
@@ -143,7 +145,7 @@ export default function ClinicalHistoryPage() {
 
   async function handleCreate(event) {
     event.preventDefault();
-    if (!selected || saving) return;
+    if (!selected || saving || subscriptionReadOnly) return;
     setFormError('');
     setFieldErrors({});
     if (!values.appointment_id) {
@@ -218,7 +220,7 @@ export default function ClinicalHistoryPage() {
   }
 
   async function handleCreateClarification(text) {
-    if (!clarificationTarget) return;
+    if (!clarificationTarget || subscriptionReadOnly) return;
     setClarificationSaving(true);
     setClarificationError('');
     try {
@@ -405,7 +407,7 @@ export default function ClinicalHistoryPage() {
               </div>
               <div className="form__actions">
                 <button type="button" className="btn btn--secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancelar</button>
-                <button type="submit" className="btn btn--primary" disabled={saving || Boolean(registrationWindow && !registrationWindow.allowed)}>
+                <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly || Boolean(registrationWindow && !registrationWindow.allowed)}>
                   {saving ? <Spinner size={16} /> : <Icon name="file-text" size={16} />}
                   {saving ? 'Guardando…' : 'Guardar consulta'}
                 </button>
@@ -495,6 +497,7 @@ export default function ClinicalHistoryPage() {
           ? `Consulta del ${formatDateTime(clarificationTarget.created_at)} · ${clarificationTarget.motivo_consulta || 'Consulta clínica'}`
           : ''}
         loading={clarificationSaving}
+        confirmDisabled={subscriptionReadOnly}
         error={clarificationError}
         onCancel={closeClarification}
         onSubmit={handleCreateClarification}

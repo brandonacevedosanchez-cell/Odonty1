@@ -9,10 +9,24 @@ import { request } from '../../services/apiClient.js';
  * @property {string} cedula_url
  * @property {string} rut_url
  * @property {string} camara_comercio_url
+ * @property {string|null} reps_code
+ * @property {string|null} reps_site_number
  */
 
 export const registerClinic = (formData) =>
   request('/clinics/register', { method: 'POST', body: formData, auth: false });
+
+/** GET /clinics/me (permiso de sesión). */
+export const getMyClinic = () => request('/clinics/me');
+
+/** PATCH /clinics/me (permiso clinic.settings). */
+export const updateMyClinic = (payload) =>
+  request('/clinics/me', {
+    method: 'PATCH',
+    body: Object.fromEntries(
+      Object.entries(payload).filter(([, value]) => value !== undefined),
+    ),
+  });
 
 /** @returns {Promise<ClinicOut[]>} */
 export const listPendingClinics = () => request('/clinics/pending');

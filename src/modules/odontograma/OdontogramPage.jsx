@@ -8,6 +8,7 @@ import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { appointmentStatusLabel, listAppointments } from '../../services/appointmentsService.js';
 import {
   createOdontogramClarification,
@@ -59,6 +60,7 @@ function ToothButton({ number, arch, dentition, selected, hasFinding, onSelect }
 export default function OdontogramPage() {
   const toast = useToast();
   const { can } = usePermissions();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.ODONTOGRAM_VIEW);
   const canCreate = can(PERMISSIONS.ODONTOGRAM_CREATE);
 
@@ -171,7 +173,7 @@ export default function OdontogramPage() {
 
   async function handleCreate(event) {
     event.preventDefault();
-    if (!selectedPatient || !selectedTooth || saving) return;
+    if (!selectedPatient || !selectedTooth || saving || subscriptionReadOnly) return;
     setFormError('');
     setFieldErrors({});
     const surfaces = toothSelection.selections[selectedTooth]?.surfaces ?? [];
@@ -240,7 +242,7 @@ export default function OdontogramPage() {
   }
 
   async function handleCreateClarification(text) {
-    if (!clarificationTarget) return;
+    if (!clarificationTarget || subscriptionReadOnly) return;
     setClarificationSaving(true);
     setClarificationError('');
     try {
@@ -641,7 +643,7 @@ export default function OdontogramPage() {
                             <textarea className="input module-textarea" value={values.notes} onChange={(event) => { setValues((v) => ({ ...v, notes: event.target.value })); setFieldErrors((current) => ({ ...current, notes: '' })); }} disabled={saving} maxLength={500} />
                             <FieldError error={fieldErrors.notes} />
                           </label>
-                          <button type="submit" className="btn btn--primary" disabled={saving || Boolean(registrationWindow && !registrationWindow.allowed)}>
+                          <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly || Boolean(registrationWindow && !registrationWindow.allowed)}>
                             {saving ? <Spinner size={16} /> : <Icon name="tooth" size={16} />}
                             {saving ? 'Guardando…' : 'Guardar hallazgo'}
                           </button>
@@ -662,6 +664,7 @@ export default function OdontogramPage() {
           ? `Pieza ${clarificationTarget.tooth_fdi} · ${clarificationTarget.surface || 'Diente completo'}`
           : ''}
         loading={clarificationSaving}
+        confirmDisabled={subscriptionReadOnly}
         error={clarificationError}
         onCancel={closeClarification}
         onSubmit={handleCreateClarification}

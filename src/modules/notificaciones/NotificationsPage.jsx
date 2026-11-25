@@ -13,6 +13,7 @@ import {
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import {
   createNotification,
   listNotifications,
@@ -31,6 +32,7 @@ const isRead = (notification) => Boolean(notification?.is_read ?? notification?.
 export default function NotificationsPage() {
   const toast = useToast();
   const { can } = usePermissions();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.NOTIFICATIONS_VIEW);
   const canCreate = can(PERMISSIONS.NOTIFICATIONS_CREATE);
 
@@ -65,7 +67,7 @@ export default function NotificationsPage() {
   const users = Array.isArray(usersQuery.data?.data) ? usersQuery.data.data : [];
 
   async function handleMarkRead(notification) {
-    if (!notification || marking || isRead(notification)) return;
+    if (!notification || marking || subscriptionReadOnly || isRead(notification)) return;
     setMarking(true);
     try {
       const updated = await markNotificationRead(notification.id);
@@ -81,7 +83,7 @@ export default function NotificationsPage() {
 
   async function handleCreate(event) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || subscriptionReadOnly) return;
     setFormError('');
     setFieldErrors({});
     if (!values.user_id) {
@@ -134,7 +136,7 @@ export default function NotificationsPage() {
         description="Consulta tus avisos y administra los recordatorios del sistema."
         actions={
           canCreate && (
-            <button type="button" className="btn btn--primary" onClick={() => { setFormOpen((open) => !open); setFormError(''); }}>
+            <button type="button" className="btn btn--primary" onClick={() => { setFormOpen((open) => !open); setFormError(''); }} disabled={subscriptionReadOnly}>
               <Icon name="plus" size={17} /> Nueva notificación
             </button>
           )
@@ -192,7 +194,7 @@ export default function NotificationsPage() {
             </div>
             <div className="form__actions">
               <button type="button" className="btn btn--secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancelar</button>
-              <button type="submit" className="btn btn--primary" disabled={saving}>
+              <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly}>
                 {saving ? <Spinner size={16} /> : <Icon name="bell" size={16} />}
                 {saving ? 'Enviando…' : 'Crear notificación'}
               </button>
@@ -242,7 +244,7 @@ export default function NotificationsPage() {
                     <button
                       type="button"
                       className={`notification-item ${isRead(notification) ? '' : 'notification-item--unread'} ${selected?.id === notification.id ? 'notification-item--active' : ''}`.trim()}
-                      onClick={() => { setSelected(notification); handleMarkRead(notification); }}
+                      onClick={() => { setSelected(notification); if (!subscriptionReadOnly) handleMarkRead(notification); }}
                     >
                       <span className="notification-item__date">{formatDateTime(notification.created_at)}</span>
                       <span className="notification-item__body">
@@ -264,7 +266,7 @@ export default function NotificationsPage() {
                     <p className="module-muted">{formatDateTime(selected.created_at)}</p>
                     <p>{selected.message || selected.body || 'Sin mensaje.'}</p>
                     {!isRead(selected) && (
-                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => handleMarkRead(selected)} disabled={marking}>
+                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => handleMarkRead(selected)} disabled={marking || subscriptionReadOnly}>
                         {marking ? <Spinner size={15} /> : <Icon name="check" size={15} />} Marcar como leída
                       </button>
                     )}

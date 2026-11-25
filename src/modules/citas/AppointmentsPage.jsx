@@ -7,6 +7,7 @@ import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { APPOINTMENT_STATUS_ACTIONS } from '../../constants/apiValues.js';
 import {
   APPOINTMENT_ORIGINS,
@@ -79,6 +80,7 @@ function StatusBadge({ status }) {
 export default function AppointmentsPage() {
   const toast = useToast();
   const { can, user } = usePermissions();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.APPOINTMENTS_VIEW);
   const canCreate = can(PERMISSIONS.APPOINTMENTS_CREATE);
   const canEdit = can(PERMISSIONS.APPOINTMENTS_EDIT);
@@ -187,7 +189,7 @@ export default function AppointmentsPage() {
 
   async function handleCreate(event) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || subscriptionReadOnly) return;
     setFormError('');
     setFormFieldErrors({});
     if (!values.patient_id || !values.dentist_id || !values.scheduled_date || !values.start_time) {
@@ -245,7 +247,7 @@ export default function AppointmentsPage() {
   }
 
   async function confirmDialog() {
-    if (!dialog || dialogSaving) return;
+    if (!dialog || dialogSaving || subscriptionReadOnly) return;
     const { type, appointment } = dialog;
     setDialogSaving(true);
     setDialogError('');
@@ -365,7 +367,7 @@ export default function AppointmentsPage() {
             </div>
             <div className="form__actions">
               <button type="button" className="btn btn--secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancelar</button>
-              <button type="submit" className="btn btn--primary" disabled={saving}>
+              <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly}>
                 {saving ? <Spinner size={16} /> : <Icon name="calendar" size={16} />}
                 {saving ? 'Guardando…' : 'Guardar cita'}
               </button>
@@ -519,7 +521,7 @@ export default function AppointmentsPage() {
         confirmLabel="Guardar nueva fecha"
         loading={dialogSaving}
         error={dialogError}
-        confirmDisabled={!dialogValues.scheduled_date || !dialogValues.start_time || !dialogValues.end_time}
+        confirmDisabled={subscriptionReadOnly || !dialogValues.scheduled_date || !dialogValues.start_time || !dialogValues.end_time}
         onCancel={closeDialog}
         onConfirm={confirmDialog}
       >
@@ -549,7 +551,7 @@ export default function AppointmentsPage() {
         confirmLabel="Cancelar cita"
         loading={dialogSaving}
         error={dialogError}
-        confirmDisabled={dialogValues.reason.trim().length < 3}
+        confirmDisabled={subscriptionReadOnly || dialogValues.reason.trim().length < 3}
         onCancel={closeDialog}
         onConfirm={confirmDialog}
       >

@@ -6,12 +6,14 @@ import PageHeader from '../../components/PageHeader.jsx';
 import { PREVIEW_MODE } from '../../config/preview.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { ApiError, getErrorMessage } from '../../utils/errors.js';
 import { listPendingClinics, reviewClinic } from './clinicService.js';
 import ClinicStatusBadge from './ClinicStatusBadge.jsx';
 
 export default function ClinicsPage() {
   const toast = useToast();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const { data, setData, loading, error, reload } = useAsync(listPendingClinics, { enabled: !PREVIEW_MODE });
   const [selected, setSelected] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -25,7 +27,7 @@ export default function ClinicsPage() {
   }, [saving]);
 
   async function confirmReview() {
-    if (!selected || saving) return;
+    if (!selected || saving || subscriptionReadOnly) return;
     setSaving(true);
     setDialogError('');
     try {
@@ -111,6 +113,7 @@ export default function ClinicsPage() {
                           type="button"
                           className="btn btn--primary btn--sm"
                           onClick={() => { setDialogError(''); setSelected({ clinic, approve: true }); }}
+                          disabled={subscriptionReadOnly}
                         >
                           Aprobar
                         </button>
@@ -118,6 +121,7 @@ export default function ClinicsPage() {
                           type="button"
                           className="btn btn--secondary btn--sm"
                           onClick={() => { setDialogError(''); setSelected({ clinic, approve: false }); }}
+                          disabled={subscriptionReadOnly}
                         >
                           Rechazar
                         </button>
@@ -136,6 +140,7 @@ export default function ClinicsPage() {
         title={selected?.approve ? 'Aprobar clínica' : 'Rechazar clínica'}
         confirmLabel={selected?.approve ? 'Confirmar aprobación' : 'Confirmar rechazo'}
         loading={saving}
+        confirmDisabled={subscriptionReadOnly}
         error={dialogError}
         onConfirm={confirmReview}
         onCancel={closeDialog}

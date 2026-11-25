@@ -12,7 +12,9 @@ test('el bypass está desactivado: cada rol solo recibe sus permisos', () => {
   assert.equal(can(admin, PERMISSIONS.USERS_VIEW), true);
   assert.equal(can(admin, PERMISSIONS.AUDIT_VIEW), false);
   assert.equal(can(admin, PERMISSIONS.CLINICS_REVIEW), false);
+  assert.equal(can(admin, PERMISSIONS.CLINIC_SETTINGS), true);
   assert.equal(can(dentist, PERMISSIONS.USERS_VIEW), false);
+  assert.equal(can(dentist, PERMISSIONS.CLINIC_SETTINGS), false);
   assert.equal(can(null, PERMISSIONS.USERS_VIEW), false);
   assert.equal(can(admin, 'unknown.permission'), false);
 });
