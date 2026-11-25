@@ -11,7 +11,12 @@ import {
   listPatients,
   updatePatient,
 } from '../src/services/patientsService.js';
-import { createClinicalClarification, createClinicalEntry, listClinicalHistory } from '../src/services/clinicalHistoryService.js';
+import {
+  createClinicalClarification,
+  createClinicalEntry,
+  downloadClinicalHistoryPdf,
+  listClinicalHistory,
+} from '../src/services/clinicalHistoryService.js';
 import {
   createOdontogramClarification,
   createOdontogramEntry,
@@ -91,6 +96,14 @@ test('los servicios paginados usan limit 50 por defecto y offset no negativo', a
     ['50', '0'],
     ['50', '0'],
   ]);
+});
+
+test('descarga el PDF de historia por paciente con la ruta del contrato', async () => {
+  const pdf = await downloadClinicalHistoryPdf(21);
+
+  assert.equal(pdf instanceof Blob, true);
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].path, '/clinical-history/patients/21/pdf');
 });
 
 test('las acciones de pacientes, historia, odontograma y notificaciones usan sus endpoints', async () => {

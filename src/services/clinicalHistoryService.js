@@ -1,4 +1,4 @@
-import { buildQuery, request, requestPaginated } from './apiClient.js';
+import { buildQuery, request, requestBlob, requestPaginated } from './apiClient.js';
 import { clampApiListLimit, clampApiListOffset } from '../utils/pagination.js';
 
 /**
@@ -50,6 +50,10 @@ export const listClinicalHistory = ({ patientId, limit = 50, offset = 0 }) =>
 /** GET /clinical-history/{entry_id} (permiso clinical_history.view). */
 export const getClinicalEntry = (entryId) =>
   request(`/clinical-history/${encodeURIComponent(entryId)}`);
+
+/** GET /clinical-history/patients/{patient_id}/pdf (permiso clinical_history.view). */
+export const downloadClinicalHistoryPdf = (patientId) =>
+  requestBlob(`/clinical-history/patients/${encodeURIComponent(patientId)}/pdf`);
 
 /**
  * POST /clinical-history (permiso clinical_history.create).

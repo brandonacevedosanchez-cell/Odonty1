@@ -1,6 +1,6 @@
 import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { request, setAuthHandlers, SUBSCRIPTION_READ_ONLY } from '../src/services/apiClient.js';
+import { request, requestBlob, setAuthHandlers, SUBSCRIPTION_READ_ONLY } from '../src/services/apiClient.js';
 import * as tokens from '../src/services/tokenStorage.js';
 
 let calls;
@@ -235,4 +235,47 @@ test('una señal AbortSignal cancela la petición en curso', async () => {
   controller.abort();
   await assert.rejects(() => pending, (error) => error.status === 0 && error.code === 'ABORTED');
   assert.equal(fetchSignal.aborted, true);
+});
+
+test('requestBlob devuelve el PDF sin perder credenciales ni manejarlo como JSON', async () => {
+  tokens.setTokens({ access_token: 'pdf-access', refresh_token: 'pdf-refresh' });
+  let init;
+  globalThis.fetch = async (_url, requestInit) => {
+    init = requestInit;
+    return new Response(new Uint8Array([37, 80, 68, 70]), {
+      status: 200,
+      headers: { 'Content-Type': 'application/pdf' },
+    });
+  };
+
+  const blob = await requestBlob('/clinical-history/patients/21/pdf');
+
+  assert.equal(blob instanceof Blob, true);
+  assert.equal(blob.type, 'application/pdf');
+  assert.equal(blob.size, 4);
+  assert.equal(init.credentials, 'include');
+  assert.equal(init.headers.Authorization, 'Bearer pdf-access');
+});
+
+test('requestBlob conserva el manejo JSON de errores HTTP', async () => {
+  tokens.setTokens({ access_token: 'pdf-access', refresh_token: 'pdf-refresh' });
+  mockFetch(() => json(404, { detail: 'No hay historia clínica para este paciente.' }));
+
+  await assert.rejects(
+    () => requestBlob('/clinical-history/patients/21/pdf'),
+    (error) => error.status === 404 && error.message === 'No hay historia clínica para este paciente.',
+  );
+});
+
+test('requestBlob emite el manejador global ante SUBSCRIPTION_READ_ONLY', async () => {
+  tokens.setTokens({ access_token: 'pdf-access', refresh_token: 'pdf-refresh' });
+  mockFetch(() => json(402, {
+    detail: { code: SUBSCRIPTION_READ_ONLY, message: 'Solo lectura.' },
+  }));
+
+  await assert.rejects(
+    () => requestBlob('/clinical-history/patients/21/pdf'),
+    (error) => error.status === 402 && error.code === SUBSCRIPTION_READ_ONLY,
+  );
+  assert.equal(subscription, 1);
 });

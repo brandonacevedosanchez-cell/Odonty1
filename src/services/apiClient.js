@@ -22,7 +22,7 @@ export function setAuthHandlers(next) {
 }
 
 /** Petición de bajo nivel: sin lógica de sesión. Lanza ApiError ante cualquier fallo. */
-async function send(path, { method = 'GET', body, token, withMeta = false, signal } = {}) {
+async function send(path, { method = 'GET', body, token, withMeta = false, responseType = 'json', signal } = {}) {
   if (!API_URL) {
     throw new ApiError({
       status: 0,
@@ -74,6 +74,7 @@ async function send(path, { method = 'GET', body, token, withMeta = false, signa
   const meta = { data: null, total: Number.isFinite(total) ? total : null };
 
   if (response.status === 204) return withMeta ? meta : null;
+  if (response.ok && responseType === 'blob') return response.blob();
 
   let data = null;
   try {
@@ -194,6 +195,11 @@ async function requestWithSession(path, options, withMeta) {
  */
 export function request(path, options = {}) {
   return requestWithSession(path, options, false);
+}
+
+/** Petición autenticada que devuelve el cuerpo binario como Blob. */
+export function requestBlob(path, options = {}) {
+  return requestWithSession(path, { ...options, responseType: 'blob' }, false);
 }
 
 /**

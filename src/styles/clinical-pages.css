@@ -29,6 +29,13 @@
   gap: 16px;
 }
 
+.module-section-heading__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .module-section-heading .panel__title,
 .module-toolbar .panel__title,
 .notifications-toolbar .panel__title {
@@ -793,6 +800,10 @@
   .notifications-toolbar {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .module-section-heading__actions {
+    width: 100%;
   }
 
   .module-toolbar,

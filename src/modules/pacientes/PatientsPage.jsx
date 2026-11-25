@@ -15,6 +15,7 @@ import {
   listPatients,
   updatePatient,
 } from '../../services/patientsService.js';
+import { downloadClinicalHistoryPdf } from '../../services/clinicalHistoryService.js';
 import { ApiError, getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 import {
@@ -121,6 +122,7 @@ export default function PatientsPage() {
   const canView = can(PERMISSIONS.PATIENTS_VIEW);
   const canCreate = can(PERMISSIONS.PATIENTS_CREATE);
   const canEdit = can(PERMISSIONS.PATIENTS_EDIT);
+  const canViewClinicalHistory = can(PERMISSIONS.CLINICAL_HISTORY_VIEW);
 
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -138,6 +140,8 @@ export default function PatientsPage() {
 
   const [selected, setSelected] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [pdfLoading, setPdfLoading] = useState(false);
+  const [pdfError, setPdfError] = useState('');
   const [editValues, setEditValues] = useState(EMPTY_EDIT);
   const [editError, setEditError] = useState('');
   const [editFieldErrors, setEditFieldErrors] = useState({});
@@ -402,6 +406,7 @@ export default function PatientsPage() {
     setSelected(patient);
     setEditValues(toEditValues(patient));
     setEditError('');
+    setPdfError('');
     setEditFieldErrors({});
     setDetailLoading(true);
     try {
@@ -451,6 +456,28 @@ export default function PatientsPage() {
       setEditError(Object.keys(fieldErrors).length ? '' : getErrorMessage(updateError));
     } finally {
       setEditSaving(false);
+    }
+  }
+
+  async function handleDownloadHistory() {
+    if (!selected || pdfLoading) return;
+    setPdfError('');
+    setPdfLoading(true);
+    let objectUrl = '';
+    try {
+      const pdf = await downloadClinicalHistoryPdf(selected.id);
+      objectUrl = URL.createObjectURL(pdf);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = `historia_clinica_${selected.document_number}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      setPdfError(getErrorMessage(error));
+    } finally {
+      if (objectUrl) window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setPdfLoading(false);
     }
   }
 
@@ -725,10 +752,24 @@ export default function PatientsPage() {
                 {hasMedicalAlerts(selected) && <span className="badge badge--warning patient-minor-badge">Con alertas médicas</span>}
               </p>
             </div>
-            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSelected(null)}>Cerrar ficha</button>
+            <div className="module-section-heading__actions">
+              {canViewClinicalHistory && (
+                <button
+                  type="button"
+                  className="btn btn--secondary btn--sm"
+                  onClick={handleDownloadHistory}
+                  disabled={pdfLoading || detailLoading || !selected.document_number}
+                >
+                  {pdfLoading ? <Spinner size={15} /> : <Icon name="download" size={15} />}
+                  {pdfLoading ? 'Generando PDF…' : 'Descargar historia (PDF)'}
+                </button>
+              )}
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSelected(null)}>Cerrar ficha</button>
+            </div>
           </div>
           {detailLoading && <LoadingState message="Cargando detalle del paciente…" showSlowNotice={false} />}
           {editError && <Alert type="error">{editError}</Alert>}
+          {pdfError && <Alert type="error">{pdfError}</Alert>}
           {!detailLoading && (
             <form onSubmit={handleUpdate} noValidate className="form form--spaced">
               <p className="module-muted">
