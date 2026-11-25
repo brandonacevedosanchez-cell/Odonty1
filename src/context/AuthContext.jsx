@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { setAuthHandlers } from '../services/apiClient.js';
 import * as authService from '../services/authService.js';
+import { hasSessionCookie } from '../services/cookies.js';
 import { getRefreshToken, clearTokens } from '../services/tokenStorage.js';
 import { PREVIEW_MODE, PREVIEW_USER } from '../config/preview.js';
 import { useToast } from './ToastContext.jsx';
@@ -21,6 +22,7 @@ export function AuthProvider({ children }) {
   const [initError, setInitError] = useState(null);
   const userRef = useRef(null);
   userRef.current = user;
+  const subscriptionNoticeShown = useRef(false);
 
   const resetSession = useCallback(() => {
     setUser(null);
@@ -38,6 +40,15 @@ export function AuthProvider({ children }) {
       // 403 PASSWORD_CHANGE_REQUIRED en cualquier endpoint: fuerza la pantalla de cambio.
       onPasswordChangeRequired: () => {
         setUser((current) => (current ? { ...current, must_change_password: true } : current));
+      },
+      // 402 SUBSCRIPTION_READ_ONLY: aviso global una sola vez por carga de la app.
+      onSubscriptionReadOnly: (detail) => {
+        if (subscriptionNoticeShown.current) return;
+        subscriptionNoticeShown.current = true;
+        const message = typeof detail?.message === 'string' && detail.message
+          ? detail.message
+          : 'La suscripción de la clínica está vencida. El acceso queda en solo lectura.';
+        toast.error(message);
       },
     });
   }, [resetSession, toast]);
@@ -57,7 +68,9 @@ export function AuthProvider({ children }) {
       setStatus('authenticated');
       return;
     }
-    if (!getRefreshToken()) {
+    // Restaura la sesión si hay cookies del contrato nuevo o, durante la migración,
+    // un refresh token local (modo Bearer anterior).
+    if (!getRefreshToken() && !hasSessionCookie()) {
       setStatus('unauthenticated');
       return;
     }

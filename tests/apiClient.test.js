@@ -1,11 +1,12 @@
-import test, { beforeEach } from 'node:test';
+import test, { beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { request, setAuthHandlers } from '../src/services/apiClient.js';
+import { request, setAuthHandlers, SUBSCRIPTION_READ_ONLY } from '../src/services/apiClient.js';
 import * as tokens from '../src/services/tokenStorage.js';
 
 let calls;
 let expired;
 let pwRequired;
+let subscription;
 
 const json = (status, body) => new Response(body === undefined ? null : JSON.stringify(body), { status });
 
@@ -13,20 +14,40 @@ function mockFetch(handler) {
   calls = [];
   globalThis.fetch = async (url, init) => {
     const path = new URL(url).pathname;
-    const entry = { path, method: init?.method ?? 'GET', auth: init?.headers?.Authorization, body: init?.body ? JSON.parse(init.body) : undefined };
+    const entry = {
+      path,
+      method: init?.method ?? 'GET',
+      auth: init?.headers?.Authorization,
+      csrf: init?.headers?.['X-CSRF-Token'],
+      credentials: init?.credentials,
+      body: init?.body ? JSON.parse(init.body) : undefined,
+    };
     calls.push(entry);
     return handler(entry);
   };
+}
+
+function setCookie(value) {
+  globalThis.document = { cookie: value };
 }
 
 beforeEach(() => {
   tokens.clearTokens();
   expired = 0;
   pwRequired = 0;
-  setAuthHandlers({ onSessionExpired: () => { expired += 1; }, onPasswordChangeRequired: () => { pwRequired += 1; } });
+  subscription = 0;
+  setAuthHandlers({
+    onSessionExpired: () => { expired += 1; },
+    onPasswordChangeRequired: () => { pwRequired += 1; },
+    onSubscriptionReadOnly: () => { subscription += 1; },
+  });
 });
 
-test('401 → renueva una vez, guarda el par rotado y reintenta', async () => {
+afterEach(() => {
+  delete globalThis.document;
+});
+
+test('401 → renueva una vez sin body (cookie), guarda el par rotado y reintenta', async () => {
   tokens.setTokens({ access_token: 'old-access', refresh_token: 'rt-1' });
   mockFetch((c) => {
     if (c.path === '/auth/refresh') return json(200, { access_token: 'new-access', refresh_token: 'rt-2', token_type: 'bearer' });
@@ -36,8 +57,9 @@ test('401 → renueva una vez, guarda el par rotado y reintenta', async () => {
   assert.deepEqual(data, [{ id: 1 }]);
   assert.equal(tokens.getAccessToken(), 'new-access');
   assert.equal(tokens.getRefreshToken(), 'rt-2'); // el refresh anterior fue sustituido
-  assert.equal(calls.filter((c) => c.path === '/auth/refresh').length, 1);
-  assert.equal(calls.find((c) => c.path === '/auth/refresh').body.refresh_token, 'rt-1');
+  const refreshCalls = calls.filter((c) => c.path === '/auth/refresh');
+  assert.equal(refreshCalls.length, 1);
+  assert.equal(refreshCalls[0].body, undefined); // contrato 19-nov: el refresh usa la cookie
   assert.equal(expired, 0);
 });
 
@@ -56,6 +78,46 @@ test('solicitudes simultáneas con token vencido comparten UNA sola renovación'
   assert.equal(tokens.getRefreshToken(), 'rt-2');
 });
 
+test('sesión solo por cookies: sin Bearer, renueva sin body y reintenta una vez', async () => {
+  mockFetch((c) => {
+    if (c.path === '/auth/refresh') return json(204); // el backend renueva la cookie, sin tokens en el body
+    return calls.filter((call) => call.path === '/users').length === 1
+      ? json(401, { detail: 'Cookie vencida' })
+      : json(200, [{ id: 2 }]);
+  });
+
+  const data = await request('/users');
+
+  assert.deepEqual(data, [{ id: 2 }]);
+  assert.equal(calls.filter((c) => c.path === '/auth/refresh').length, 1);
+  assert.equal(calls.filter((c) => c.path === '/users').length, 2);
+  assert.equal(calls.every((c) => c.auth === undefined), true);
+  assert.equal(tokens.getAccessToken(), null);
+  assert.equal(expired, 0);
+});
+
+test('compatibilidad Bearer: si el refresh sin body falla, reintenta con el refresh token local', async () => {
+  tokens.setTokens({ access_token: 'old-access', refresh_token: 'rt-1' });
+  mockFetch((c) => {
+    if (c.path === '/auth/refresh') {
+      return c.body?.refresh_token === 'rt-1'
+        ? json(200, { access_token: 'legacy-access', refresh_token: 'rt-2' })
+        : json(422, { detail: 'refresh_token requerido' });
+    }
+    return c.auth === 'Bearer legacy-access' ? json(200, { ok: true }) : json(401, { detail: 'vencido' });
+  });
+
+  const data = await request('/users');
+
+  assert.deepEqual(data, { ok: true });
+  const refreshCalls = calls.filter((c) => c.path === '/auth/refresh');
+  assert.equal(refreshCalls.length, 2);
+  assert.equal(refreshCalls[0].body, undefined);
+  assert.deepEqual(refreshCalls[1].body, { refresh_token: 'rt-1' });
+  assert.equal(tokens.getRefreshToken(), 'rt-2');
+  assert.equal(expired, 0);
+});
+
 test('si el refresh falla con 401 se limpia la sesión y no hay bucle', async () => {
   tokens.setTokens({ access_token: 'old', refresh_token: 'rt-1' });
   mockFetch((c) => (c.path === '/auth/refresh' ? json(401, { detail: 'Refresh invalido' }) : json(401, { detail: 'vencido' })));
@@ -63,7 +125,8 @@ test('si el refresh falla con 401 se limpia la sesión y no hay bucle', async ()
   assert.equal(tokens.getAccessToken(), null);
   assert.equal(tokens.getRefreshToken(), null);
   assert.equal(expired, 1);
-  assert.equal(calls.filter((c) => c.path === '/auth/refresh').length, 1);
+  // cookie-first + respaldo Bearer: máximo dos intentos de renovación
+  assert.equal(calls.filter((c) => c.path === '/auth/refresh').length, 2);
 });
 
 test('si el reintento vuelve a dar 401 se cierra la sesión (máximo un reintento)', async () => {
@@ -91,6 +154,35 @@ test('403 PASSWORD_CHANGE_REQUIRED avisa globalmente (detail es objeto)', async 
   await assert.rejects(() => request('/users'), (e) => e.code === 'PASSWORD_CHANGE_REQUIRED');
   assert.equal(pwRequired, 1);
   assert.equal(tokens.getAccessToken(), 'a'); // la sesión se conserva
+});
+
+test('402 SUBSCRIPTION_READ_ONLY se detecta centralmente con su mensaje', async () => {
+  tokens.setTokens({ access_token: 'a', refresh_token: 'r' });
+  mockFetch(() => json(402, {
+    detail: { code: SUBSCRIPTION_READ_ONLY, message: 'La suscripción de la clínica venció.' },
+  }));
+  await assert.rejects(
+    () => request('/patients', { method: 'POST', body: { full_name: 'Ana' } }),
+    (e) => e.status === 402 && e.code === SUBSCRIPTION_READ_ONLY && /venció/.test(e.message),
+  );
+  assert.equal(subscription, 1);
+});
+
+test('todas las peticiones envían credentials: include y CSRF en escrituras', async () => {
+  setCookie('odonty_csrf=csrf-token-123; odonty_otra=1');
+  tokens.setTokens({ access_token: 'a', refresh_token: 'r' });
+  mockFetch(() => json(200, { ok: true }));
+
+  await request('/patients');
+  await request('/patients', { method: 'POST', body: { full_name: 'Ana' } });
+  await request('/patients/1', { method: 'PATCH', body: { full_name: 'Ana' } });
+  await request('/patients/1', { method: 'DELETE' });
+
+  assert.equal(calls.every((c) => c.credentials === 'include'), true);
+  assert.equal(calls[0].csrf, undefined); // GET no lleva CSRF
+  assert.equal(calls[1].csrf, 'csrf-token-123');
+  assert.equal(calls[2].csrf, 'csrf-token-123');
+  assert.equal(calls[3].csrf, 'csrf-token-123');
 });
 
 test('envía multipart/form-data sin fijar Content-Type manualmente', async () => {

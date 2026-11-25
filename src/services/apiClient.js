@@ -1,15 +1,19 @@
 import { API_URL } from '../config/env.js';
 import { ApiError, PASSWORD_CHANGE_REQUIRED } from '../utils/errors.js';
+import { CSRF_HEADER, CSRF_METHODS, getCsrfToken } from './cookies.js';
 import * as tokens from './tokenStorage.js';
 
 // El plan gratuito de Render duerme el servicio: la primera petición puede tardar ~1 minuto.
 const REQUEST_TIMEOUT_MS = 90_000;
 // Errores que indican que el refresh token ya no sirve (sesión realmente vencida).
 const DEFINITIVE_REFRESH_FAILURES = new Set([400, 401, 403, 422]);
+// Código de negocio del contrato para suscripción vencida (HTTP 402).
+export const SUBSCRIPTION_READ_ONLY = 'SUBSCRIPTION_READ_ONLY';
 
 const handlers = {
   onSessionExpired: () => {},
   onPasswordChangeRequired: () => {},
+  onSubscriptionReadOnly: () => {},
 };
 
 /** La capa de sesión (AuthContext) registra aquí sus reacciones globales. */
@@ -35,12 +39,21 @@ async function send(path, { method = 'GET', body, token, withMeta = false } = {}
   if (body !== undefined && !isFormData) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
 
+  // CSRF centralizado: la cookie legible se refleja en el header en cada escritura.
+  const httpMethod = String(method).toUpperCase();
+  if (CSRF_METHODS.includes(httpMethod)) {
+    const csrfToken = getCsrfToken();
+    if (csrfToken) headers[CSRF_HEADER] = csrfToken;
+  }
+
   let response;
   try {
     response = await fetch(`${API_URL}${path}`, {
-      method,
+      method: httpMethod,
       headers,
       body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
+      // Cookies httpOnly de sesión (odonty_access / odonty_refresh).
+      credentials: 'include',
       signal: controller.signal,
     });
   } catch (error) {
@@ -71,6 +84,10 @@ async function send(path, { method = 'GET', body, token, withMeta = false } = {}
     if (response.status === 403 && error.code === PASSWORD_CHANGE_REQUIRED) {
       handlers.onPasswordChangeRequired();
     }
+    // 402 SUBSCRIPTION_READ_ONLY: aviso global (la UI decide qué deshabilitar).
+    if (response.status === 402 && error.code === SUBSCRIPTION_READ_ONLY) {
+      handlers.onSubscriptionReadOnly(detail);
+    }
     throw error;
   }
 
@@ -78,6 +95,32 @@ async function send(path, { method = 'GET', body, token, withMeta = false } = {}
 }
 
 let refreshPromise = null;
+// Generación de sesión: permite saber si otra petición ya renovó mientras esta estaba en vuelo,
+// incluso cuando la sesión es solo por cookies (sin access token local).
+let sessionEpoch = 0;
+
+/**
+ * Intenta renovar la sesión.
+ *  1. Contrato 19-nov: POST /auth/refresh SIN body; el backend usa la cookie odonty_refresh.
+ *  2. Compatibilidad Bearer: si falla y aún hay refresh token local, reintenta con body.
+ */
+async function requestRefresh() {
+  const legacyRefreshToken = tokens.getRefreshToken();
+
+  try {
+    const data = await send('/auth/refresh', { method: 'POST' });
+    return data ?? {};
+  } catch (error) {
+    if (legacyRefreshToken && error instanceof ApiError && DEFINITIVE_REFRESH_FAILURES.has(error.status)) {
+      const data = await send('/auth/refresh', {
+        method: 'POST',
+        body: { refresh_token: legacyRefreshToken },
+      });
+      return data ?? {};
+    }
+    throw error;
+  }
+}
 
 /**
  * Renueva la sesión con POST /auth/refresh.
@@ -87,16 +130,12 @@ let refreshPromise = null;
 export function refreshSession() {
   if (refreshPromise) return refreshPromise;
 
-  const refreshToken = tokens.getRefreshToken();
-  if (!refreshToken) {
-    return Promise.reject(new ApiError({ status: 401, detail: 'No hay una sesión activa.' }));
-  }
-
   refreshPromise = (async () => {
     try {
-      const data = await send('/auth/refresh', { method: 'POST', body: { refresh_token: refreshToken } });
-      tokens.setTokens(data); // guarda de inmediato el nuevo par y sustituye el refresh anterior
-      return data.access_token;
+      const data = await requestRefresh();
+      tokens.setTokens(data); // guarda el nuevo par si el backend aún lo devuelve
+      sessionEpoch += 1;
+      return tokens.getAccessToken();
     } catch (error) {
       if (error instanceof ApiError && DEFINITIVE_REFRESH_FAILURES.has(error.status)) {
         tokens.clearTokens();
@@ -119,26 +158,25 @@ function expireSession() {
 /**
  * Petición con la sesión gestionada.
  *  - auth: false  → rutas públicas (login, refresh, logout...).
- *  - auth: true   → agrega Bearer; ante un 401 renueva UNA vez y reintenta UNA vez (sin bucles).
+ *  - auth: true   → envía el Bearer si existe (las cookies viajan solas); ante un 401
+ *    renueva UNA vez y reintenta UNA vez (sin bucles).
  */
 async function requestWithSession(path, options, withMeta) {
   const { auth = true, ...rest } = options;
   if (!auth) return send(path, { ...rest, withMeta });
 
-  let token = tokens.getAccessToken();
-  if (!token) token = await refreshSession();
+  const epoch = sessionEpoch;
 
   try {
-    return await send(path, { ...rest, token, withMeta });
+    return await send(path, { ...rest, token: tokens.getAccessToken(), withMeta });
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
 
-    // Si otra solicitud ya renovó el token mientras esta estaba en vuelo, solo se reintenta.
-    const current = tokens.getAccessToken();
-    const freshToken = current && current !== token ? current : await refreshSession();
+    // Si otra solicitud ya renovó la sesión, no se vuelve a renovar: solo se reintenta.
+    if (sessionEpoch === epoch) await refreshSession();
 
     try {
-      return await send(path, { ...rest, token: freshToken, withMeta });
+      return await send(path, { ...rest, token: tokens.getAccessToken(), withMeta });
     } catch (retryError) {
       if (retryError instanceof ApiError && retryError.status === 401) expireSession();
       throw retryError;

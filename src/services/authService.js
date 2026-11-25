@@ -34,15 +34,24 @@ export async function verifyMfa(mfaToken, code) {
 /** GET /auth/me (funciona aunque must_change_password sea true). */
 export const fetchMe = () => request('/auth/me');
 
-/** POST /auth/logout (204). Siempre limpia la sesión local, aunque el servidor falle. */
+/**
+ * POST /auth/logout (204). Borra las cookies de sesión.
+ * Compatibilidad: si el backend anterior rechaza la llamada sin body y aún hay un
+ * refresh token local, se reintenta con { refresh_token }. Siempre limpia la sesión local.
+ */
 export async function logout() {
   const refreshToken = tokens.getRefreshToken();
   try {
-    if (refreshToken) {
-      await request('/auth/logout', { method: 'POST', body: { refresh_token: refreshToken }, auth: false });
+    await request('/auth/logout', { method: 'POST', auth: false });
+  } catch (error) {
+    const rejected = error?.status >= 400 && error.status < 500;
+    if (refreshToken && rejected) {
+      try {
+        await request('/auth/logout', { method: 'POST', body: { refresh_token: refreshToken }, auth: false });
+      } catch {
+        /* la sesión local se cierra de todas formas */
+      }
     }
-  } catch {
-    /* la sesión local se cierra de todas formas */
   } finally {
     tokens.clearTokens();
   }
