@@ -50,6 +50,7 @@ export function formatBogotaDateTime(value) {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
+    hourCycle: 'h23',
   }).formatToParts(date);
   const get = (type) => parts.find((part) => part.type === type)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')} a las ${get('hour')}:${get('minute')}`;

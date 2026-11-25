@@ -11,8 +11,9 @@ import {
   listPatients,
   updatePatient,
 } from '../src/services/patientsService.js';
-import { createClinicalEntry, listClinicalHistory } from '../src/services/clinicalHistoryService.js';
+import { createClinicalClarification, createClinicalEntry, listClinicalHistory } from '../src/services/clinicalHistoryService.js';
 import {
+  createOdontogramClarification,
   createOdontogramEntry,
   getOdontogramCatalogs,
   getCurrentOdontogram,
@@ -127,6 +128,8 @@ test('las acciones de pacientes, historia, odontograma y notificaciones usan sus
     notes: 'No aplica',
   });
   await createOdontogramEntry({ appointment_id: 31, tooth_fdi: 16, surface: 'oclusal', condition_code: 'C1' });
+  await createClinicalClarification(71, '  Corrección de la nota clínica.  ');
+  await createOdontogramClarification(81, '  Aclaración del hallazgo.  ');
   await markNotificationRead(41);
   await createNotification({ user_id: 51, type: 'control', title: 'Control', message: 'Recordatorio' });
 
@@ -137,6 +140,8 @@ test('las acciones de pacientes, historia, odontograma y notificaciones usan sus
     'GET /patients/21/alerts',
     'POST /clinical-history',
     'POST /odontogram',
+    'POST /clinical-history/71/clarifications',
+    'POST /odontogram/entries/81/clarifications',
     'PATCH /notifications/41/read',
     'POST /notifications',
   ]);
@@ -180,7 +185,9 @@ test('las acciones de pacientes, historia, odontograma y notificaciones usan sus
     surface: 'oclusal',
     condition_code: 'C1',
   });
-  assert.deepEqual(calls[7].body, {
+  assert.deepEqual(calls[6].body, { text: 'Corrección de la nota clínica.' });
+  assert.deepEqual(calls[7].body, { text: 'Aclaración del hallazgo.' });
+  assert.deepEqual(calls[9].body, {
     user_id: 51,
     type: 'control',
     title: 'Control',

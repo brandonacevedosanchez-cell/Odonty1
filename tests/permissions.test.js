@@ -47,6 +47,17 @@ test('la matriz propuesta de acceso clínico coincide con los roles acordados', 
   assert.ok(!getPermissions(receptionist).includes(PERMISSIONS.CLINICAL_HISTORY_VIEW));
 });
 
+test('permissions[] de /auth/me tiene prioridad sobre la matriz por rol', () => {
+  const custom = { id: 9, role_name: 'odontologo', permissions: [PERMISSIONS.ODONTOGRAM_VIEW] };
+  assert.deepEqual(getPermissions(custom), [PERMISSIONS.ODONTOGRAM_VIEW]);
+  assert.equal(can(custom, PERMISSIONS.ODONTOGRAM_VIEW), true);
+  assert.equal(can(custom, PERMISSIONS.CLINICAL_HISTORY_CREATE), false);
+
+  const empty = { id: 10, role_name: 'admin', permissions: [] };
+  assert.deepEqual(getPermissions(empty), []);
+  assert.equal(can(empty, PERMISSIONS.USERS_VIEW), false);
+});
+
 test('el rol usuario ya no se ofrece en el frontend', () => {
   assert.deepEqual(assignableRoles(admin), ['odontologo', 'recepcionista']);
   assert.ok(assignableRoles(superAdmin).includes('admin'));

@@ -1136,6 +1136,77 @@
   min-width: 0;
 }
 
+.record-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 14px 0;
+}
+
+/* ---------- Notas aclaratorias ---------- */
+.clarifications {
+  padding: 10px 14px 14px;
+  background: var(--slate-50);
+  border-top: 1px solid var(--border);
+}
+
+.clarifications__title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--slate-600);
+}
+
+.clarifications__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clarification {
+  padding: 8px 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--blue-500);
+  border-radius: var(--radius-sm);
+}
+
+.clarification__meta {
+  font-weight: 650;
+  color: var(--slate-600);
+}
+
+.clarification__text {
+  white-space: pre-wrap;
+}
+
+.form__suggestion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.clarification-dialog__record {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.clarification-dialog__counter {
+  font-variant-numeric: tabular-nums;
+}
+
+.clarification-dialog__counter--error {
+  color: var(--danger);
+}
+
 /* Código CIE-10 en listados y detalles clínicos. */
 .cie10-badge {
   display: inline-flex;

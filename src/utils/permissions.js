@@ -152,6 +152,9 @@ export const ALL_ROLES = Object.values(ROLES);
 export const roleLabel = (role) => ROLE_LABELS[role] ?? role ?? '—';
 
 export function getPermissions(user) {
+  // GET /auth/me puede devolver permissions[]; es la fuente autoritativa del backend.
+  // Si no viene, se usa la matriz de referencia por rol.
+  if (Array.isArray(user?.permissions)) return user.permissions;
   return ROLE_PERMISSIONS[user?.role_name] ?? [];
 }
 

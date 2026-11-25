@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, EmptyState, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import { FieldError } from '../../components/FormField.jsx';
+import ClarificationDialog from '../../components/ClarificationDialog.jsx';
+import ClarificationsList from '../../components/ClarificationsList.jsx';
 import Icon from '../../components/Icon.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
@@ -8,7 +10,12 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
 import { CLINICAL_TEXT_MIN_LENGTH } from '../../constants/apiValues.js';
 import { appointmentStatusLabel, listAppointments } from '../../services/appointmentsService.js';
-import { createClinicalEntry, getClinicalEntry, listClinicalHistory } from '../../services/clinicalHistoryService.js';
+import {
+  createClinicalClarification,
+  createClinicalEntry,
+  getClinicalEntry,
+  listClinicalHistory,
+} from '../../services/clinicalHistoryService.js';
 import { listPatients } from '../../services/patientsService.js';
 import { evaluateRegistrationWindow } from '../../utils/appointmentWindow.js';
 import { isValidCie10Code, normalizeCie10Code } from '../../utils/cie10.js';
@@ -65,6 +72,10 @@ export default function ClinicalHistoryPage() {
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [entryOverrides, setEntryOverrides] = useState({});
+  const [clarificationTarget, setClarificationTarget] = useState(null);
+  const [clarificationSaving, setClarificationSaving] = useState(false);
+  const [clarificationError, setClarificationError] = useState('');
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300);
@@ -110,6 +121,8 @@ export default function ClinicalHistoryPage() {
     setDetail(null);
     setFormOpen(false);
     setValues(EMPTY);
+    setEntryOverrides({});
+    setClarificationTarget(null);
   }
 
   async function toggleEntry(entry) {
@@ -177,7 +190,46 @@ export default function ClinicalHistoryPage() {
     }
   }
 
-  const shown = expanded && detail && detail.id === expanded ? detail : entries.find((entry) => entry.id === expanded);
+  const shownEntry = expanded ? entries.find((entry) => entry.id === expanded) : null;
+  const shown = expanded
+    ? (detail && detail.id === expanded ? detail : entryOverrides[expanded] ?? shownEntry)
+    : null;
+
+  const clarificationSuggestion = canCreate && (
+    Boolean(registrationWindow?.suggestsClarification) || /nota aclaratoria/i.test(formError)
+  );
+  const suggestionEntry = clarificationSuggestion
+    ? entries.find((entry) => String(entry.appointment_id) === String(values.appointment_id)) ?? null
+    : null;
+
+  function openClarification(entry) {
+    setClarificationTarget(entry);
+    setClarificationError('');
+  }
+
+  function closeClarification() {
+    if (clarificationSaving) return;
+    setClarificationTarget(null);
+    setClarificationError('');
+  }
+
+  async function handleCreateClarification(text) {
+    if (!clarificationTarget) return;
+    setClarificationSaving(true);
+    setClarificationError('');
+    try {
+      const updated = await createClinicalClarification(clarificationTarget.id, text);
+      const saved = updated && typeof updated === 'object' && updated.id ? updated : clarificationTarget;
+      setEntryOverrides((current) => ({ ...current, [saved.id]: saved }));
+      setDetail((current) => (current && current.id === saved.id ? saved : current));
+      setClarificationTarget(null);
+      toast.success('Nota aclaratoria agregada.');
+    } catch (error) {
+      setClarificationError(getErrorMessage(error));
+    } finally {
+      setClarificationSaving(false);
+    }
+  }
 
   return (
     <>
@@ -288,6 +340,26 @@ export default function ClinicalHistoryPage() {
               {registrationWindow && !registrationWindow.allowed && (
                 <Alert type="warning">{registrationWindow.reason}</Alert>
               )}
+              {clarificationSuggestion && (
+                <div className="form__suggestion">
+                  {suggestionEntry ? (
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm"
+                      onClick={() => {
+                        setFormOpen(false);
+                        openClarification(entryOverrides[suggestionEntry.id] ?? suggestionEntry);
+                      }}
+                    >
+                      <Icon name="file-text" size={15} /> Agregar nota aclaratoria
+                    </button>
+                  ) : (
+                    <span className="field__hint">
+                      Puedes agregar una nota aclaratoria desde la consulta correspondiente en la lista de abajo.
+                    </span>
+                  )}
+                </div>
+              )}
               <div className="field">
                 <span className="field__label">Diagnóstico (CIE-10)</span>
                 <Cie10Search
@@ -343,43 +415,58 @@ export default function ClinicalHistoryPage() {
           {!historyQuery.loading && !historyQuery.error && entries.length > 0 && (
             <>
               <ul className="record-list">
-                {entries.map((entry) => (
-                  <li key={entry.id} className="record-card">
-                    <button type="button" className="record-card__head" onClick={() => toggleEntry(entry)} aria-expanded={expanded === entry.id}>
-                      <span className="record-card__heading">
-                        <strong>{entry.motivo_consulta || 'Consulta clínica'}</strong>
-                        {entry.diagnosis_code && (
-                          <span className="cie10-badge">
-                            {entry.diagnosis_code}
-                            {entry.diagnosis_name ? ` · ${entry.diagnosis_name}` : ''}
-                          </span>
-                        )}
-                        <span className="module-muted"> · {formatDateTime(entry.created_at)}</span>
-                      </span>
-                      <Icon name={expanded === entry.id ? 'chevron-down' : 'arrow-right'} size={16} />
-                    </button>
-                    {expanded === entry.id && shown && (
-                      <dl className="details record-card__body">
-                        {shown.diagnosis_code && (
-                          <div className="detail detail--cie10">
-                            <dt>Diagnóstico CIE-10</dt>
-                            <dd>
-                              <strong>{shown.diagnosis_code}</strong>
-                              {shown.diagnosis_name ? ` · ${shown.diagnosis_name}` : ''}
-                            </dd>
-                          </div>
-                        )}
-                        {FIELDS.map(([field, label]) => (
-                          <div className="detail" key={field}>
-                            <dt>{label}</dt>
-                            <dd>{shown[field] || '—'}</dd>
-                          </div>
-                        ))}
-                        <div className="detail"><dt>Profesional</dt><dd>{shown.dentist_name || '—'}</dd></div>
-                      </dl>
-                    )}
-                  </li>
-                ))}
+                {entries.map((entry) => {
+                  const currentEntry = entryOverrides[entry.id] ?? entry;
+                  return (
+                    <li key={entry.id} className="record-card">
+                      <button type="button" className="record-card__head" onClick={() => toggleEntry(entry)} aria-expanded={expanded === entry.id}>
+                        <span className="record-card__heading">
+                          <strong>{currentEntry.motivo_consulta || 'Consulta clínica'}</strong>
+                          {currentEntry.diagnosis_code && (
+                            <span className="cie10-badge">
+                              {currentEntry.diagnosis_code}
+                              {currentEntry.diagnosis_name ? ` · ${currentEntry.diagnosis_name}` : ''}
+                            </span>
+                          )}
+                          <span className="module-muted"> · {formatDateTime(currentEntry.created_at)}</span>
+                        </span>
+                        <Icon name={expanded === entry.id ? 'chevron-down' : 'arrow-right'} size={16} />
+                      </button>
+                      {canCreate && (
+                        <div className="record-card__actions">
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm"
+                            onClick={() => openClarification(currentEntry)}
+                          >
+                            <Icon name="file-text" size={15} /> Nota aclaratoria
+                          </button>
+                        </div>
+                      )}
+                      {expanded === entry.id && shown && (
+                        <dl className="details record-card__body">
+                          {shown.diagnosis_code && (
+                            <div className="detail detail--cie10">
+                              <dt>Diagnóstico CIE-10</dt>
+                              <dd>
+                                <strong>{shown.diagnosis_code}</strong>
+                                {shown.diagnosis_name ? ` · ${shown.diagnosis_name}` : ''}
+                              </dd>
+                            </div>
+                          )}
+                          {FIELDS.map(([field, label]) => (
+                            <div className="detail" key={field}>
+                              <dt>{label}</dt>
+                              <dd>{shown[field] || '—'}</dd>
+                            </div>
+                          ))}
+                          <div className="detail"><dt>Profesional</dt><dd>{shown.dentist_name || '—'}</dd></div>
+                        </dl>
+                      )}
+                      <ClarificationsList clarifications={currentEntry.clarifications} />
+                    </li>
+                  );
+                })}
               </ul>
               <div className="pagination" role="navigation" aria-label="Paginación de la historia clínica">
                 <span className="pagination__info">{total > 0 ? `${offset + 1}–${Math.min(offset + LIMIT, total)} de ${total}` : '0 registros'}</span>
@@ -393,6 +480,17 @@ export default function ClinicalHistoryPage() {
           )}
         </section>
       )}
+
+      <ClarificationDialog
+        open={Boolean(clarificationTarget)}
+        recordLabel={clarificationTarget
+          ? `Consulta del ${formatDateTime(clarificationTarget.created_at)} · ${clarificationTarget.motivo_consulta || 'Consulta clínica'}`
+          : ''}
+        loading={clarificationSaving}
+        error={clarificationError}
+        onCancel={closeClarification}
+        onSubmit={handleCreateClarification}
+      />
     </>
   );
 }

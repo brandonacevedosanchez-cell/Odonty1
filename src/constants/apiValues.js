@@ -57,6 +57,9 @@ export const APPOINTMENT_STATUS_LABELS = Object.freeze({
 export const APPOINTMENT_REASON_MIN_LENGTH = 3;
 export const CANCELLATION_REASON_MIN_LENGTH = 3;
 export const CLINICAL_TEXT_MIN_LENGTH = 3;
+/** Notas aclaratorias de historia clínica y odontograma (contrato 19-nov-2026). */
+export const CLARIFICATION_TEXT_MIN_LENGTH = 10;
+export const CLARIFICATION_TEXT_MAX_LENGTH = 2000;
 export const NOTIFICATION_TYPE_MIN_LENGTH = 2;
 export const NOTIFICATION_TYPE_MAX_LENGTH = 40;
 export const NOTIFICATION_TITLE_MIN_LENGTH = 3;

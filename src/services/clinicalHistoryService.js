@@ -19,7 +19,16 @@ import { clampApiListLimit, clampApiListOffset } from '../utils/pagination.js';
  * @property {string|null} diagnosis_name
  * @property {string} diagnostico
  * @property {string} tratamiento
- * @property {Array<Object>} clarifications
+ * @property {Array<ClinicalClarificationOut>} clarifications
+ * @property {string} created_at
+ * @property {number|null} created_by
+ * @property {string|null} created_by_name
+ */
+
+/**
+ * @typedef {Object} ClinicalClarificationOut
+ * @property {number} id
+ * @property {string} text
  * @property {string} created_at
  * @property {number|null} created_by
  * @property {string|null} created_by_name
@@ -61,4 +70,14 @@ export const createClinicalEntry = (payload) =>
       diagnostico: payload.diagnostico,
       tratamiento: payload.tratamiento,
     }),
+  });
+
+/**
+ * POST /clinical-history/{entry_id}/clarifications (permiso clinical_history.create).
+ * Body { text } de 10 a 2000 caracteres. Devuelve 201 con el ClinicalEntryOut actualizado.
+ */
+export const createClinicalClarification = (entryId, text) =>
+  request(`/clinical-history/${encodeURIComponent(entryId)}/clarifications`, {
+    method: 'POST',
+    body: { text: String(text ?? '').trim() },
   });
