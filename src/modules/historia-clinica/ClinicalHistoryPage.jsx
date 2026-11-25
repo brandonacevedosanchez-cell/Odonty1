@@ -223,7 +223,7 @@ export default function ClinicalHistoryPage() {
     setClarificationError('');
     try {
       const updated = await createClinicalClarification(clarificationTarget.id, text);
-      if (!updated || typeof updated !== 'object' || !Array.isArray(updated.clarifications)) {
+      if (!updated || typeof updated !== 'object' || !updated.id || !Array.isArray(updated.clarifications)) {
         setClarificationError('El servidor no devolvió la consulta actualizada con sus notas aclaratorias.');
         return;
       }

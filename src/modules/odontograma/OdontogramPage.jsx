@@ -245,7 +245,7 @@ export default function OdontogramPage() {
     setClarificationError('');
     try {
       const updated = await createOdontogramClarification(clarificationTarget.id, text);
-      if (!updated || typeof updated !== 'object' || !Array.isArray(updated.clarifications)) {
+      if (!updated || typeof updated !== 'object' || !updated.id || !Array.isArray(updated.clarifications)) {
         setClarificationError('El servidor no devolvió el registro del odontograma actualizado con sus notas aclaratorias.');
         return;
       }
