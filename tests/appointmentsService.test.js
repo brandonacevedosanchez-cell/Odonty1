@@ -69,3 +69,32 @@ test('citas usan sus endpoints y GET devuelve el array sin requerir X-Total-Coun
     ],
   );
 });
+
+test('crear cita sin end_time no envía el campo (el backend usa la duración por defecto)', async () => {
+  tokens.setTokens({ access_token: 'appointment-access', refresh_token: 'appointment-refresh' });
+  let body;
+  globalThis.fetch = async (_url, init) => {
+    body = init.body ? JSON.parse(init.body) : undefined;
+    return new Response(JSON.stringify({ id: 9 }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+  };
+
+  await createAppointment({
+    patient_id: 5,
+    dentist_id: 3,
+    scheduled_date: '2026-11-11',
+    start_time: '10:00',
+    end_time: '',
+    reason: 'Control',
+    origin: 'presencial',
+  });
+
+  assert.deepEqual(body, {
+    patient_id: 5,
+    dentist_id: 3,
+    scheduled_date: '2026-11-11',
+    start_time: '10:00',
+    reason: 'Control',
+    origin: 'presencial',
+  });
+  assert.equal('end_time' in body, false);
+});

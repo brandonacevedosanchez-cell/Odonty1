@@ -190,8 +190,8 @@ export default function AppointmentsPage() {
     if (saving) return;
     setFormError('');
     setFormFieldErrors({});
-    if (!values.patient_id || !values.dentist_id || !values.scheduled_date || !values.start_time || !values.end_time) {
-      setFormError('Selecciona paciente, odontólogo, fecha, hora de inicio y hora de fin.');
+    if (!values.patient_id || !values.dentist_id || !values.scheduled_date || !values.start_time) {
+      setFormError('Selecciona paciente, odontólogo, fecha y hora de inicio.');
       return;
     }
     if (values.reason.trim().length < 3) {
@@ -205,7 +205,8 @@ export default function AppointmentsPage() {
         dentist_id: Number(values.dentist_id),
         scheduled_date: values.scheduled_date,
         start_time: values.start_time,
-        end_time: values.end_time,
+        // Opcional: si no se envía, el backend usa default_appointment_minutes de la clínica.
+        end_time: values.end_time || undefined,
         reason: values.reason.trim(),
         origin: values.origin,
       });
@@ -343,8 +344,9 @@ export default function AppointmentsPage() {
               </label>
               <label className="field">
                 <span className="field__label">Hora de fin</span>
-                <input className="input" type="time" value={values.end_time} onChange={updateForm('end_time')} disabled={saving} required />
+                <input className="input" type="time" value={values.end_time} onChange={updateForm('end_time')} disabled={saving} />
                 <FieldError error={formFieldErrors.end_time} />
+                <span className="field__hint">Opcional. Si la dejas vacía se usa la duración por defecto de la clínica.</span>
               </label>
               <label className="field">
                 <span className="field__label">Origen</span>

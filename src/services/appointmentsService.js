@@ -60,8 +60,9 @@ export const listAppointments = ({ scheduledDate, dentistId, patientId } = {}) =
 
 /**
  * POST /appointments (permiso appointments.create).
- * AppointmentCreateIn: patient_id, dentist_id, scheduled_date, start_time,
- * end_time y reason son obligatorios; origin es opcional.
+ * AppointmentCreateIn: patient_id, dentist_id, scheduled_date, start_time y reason
+ * son obligatorios; end_time y origin son opcionales. Si no se envía end_time,
+ * el backend usa default_appointment_minutes de la clínica.
  */
 export const createAppointment = (payload) =>
   request('/appointments', {

@@ -6,9 +6,8 @@ export const ROLES = Object.freeze({
 });
 
 /**
- * Roles asignables desde la interfaz. El contrato del 13-nov-2026 todavía acepta
- * `usuario` en UserCreateIn/RoleChangeIn, pero recomienda no usarlo: los pacientes
- * ya no son usuarios del sistema.
+ * Roles válidos del contrato 19-nov-2026: admin, odontologo y recepcionista.
+ * El rol `usuario` ya no existe: los pacientes no son usuarios del sistema.
  */
 export const ASSIGNABLE_USER_ROLES = Object.freeze([
   ROLES.ADMIN,
