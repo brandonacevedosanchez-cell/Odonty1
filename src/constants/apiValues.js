@@ -38,6 +38,12 @@ export const CUPS_QUERY_MAX_LENGTH = 100;
 export const CUPS_LIMIT_MAX = 50;
 export const CUPS_LIMIT_DEFAULT = 20;
 
+/** Límites del buscador CIE-10 (GET /catalogs/cie10). */
+export const CIE10_QUERY_MIN_LENGTH = 2;
+export const CIE10_QUERY_MAX_LENGTH = 100;
+export const CIE10_LIMIT_DEFAULT = 20;
+export const CIE10_LIMIT_MAX = 50;
+
 export const APPOINTMENT_ORIGINS = Object.freeze(['presencial', 'llamada', 'whatsapp']);
 export const APPOINTMENT_STATUS_ACTIONS = Object.freeze(['confirmada', 'atendida', 'no_asistio']);
 

@@ -2,7 +2,7 @@ import { buildQuery, request, requestPaginated } from './apiClient.js';
 import { clampApiListLimit, clampApiListOffset } from '../utils/pagination.js';
 
 /**
- * Capa de servicios de /clinical-history. Contrato API: 13-nov-2026.
+ * Capa de servicios de /clinical-history. Contrato API: 19-nov-2026.
  * (ClinicalEntryCreateIn, ClinicalEntryOut).
  *
  * @typedef {Object} ClinicalEntryOut
@@ -15,8 +15,11 @@ import { clampApiListLimit, clampApiListOffset } from '../utils/pagination.js';
  * @property {string|null} antecedentes
  * @property {string} motivo_consulta
  * @property {string} examen
+ * @property {string|null} diagnosis_code
+ * @property {string|null} diagnosis_name
  * @property {string} diagnostico
  * @property {string} tratamiento
+ * @property {Array<Object>} clarifications
  * @property {string} created_at
  * @property {number|null} created_by
  * @property {string|null} created_by_name
@@ -41,15 +44,17 @@ export const getClinicalEntry = (entryId) =>
 
 /**
  * POST /clinical-history (permiso clinical_history.create).
- * ClinicalEntryCreateIn: appointment_id obligatorio; antecedentes opcional;
- * motivo_consulta, examen, diagnostico y tratamiento obligatorios (mín. 3).
- * El paciente se deduce de la cita.
+ * ClinicalEntryCreateIn: appointment_id y diagnosis_code obligatorios;
+ * antecedentes opcional; motivo_consulta, examen, diagnostico y tratamiento
+ * obligatorios (mín. 3). El paciente se deduce de la cita.
+ * diagnosis_code acepta K021 o K02.1; el backend valida existencia y vigencia.
  */
 export const createClinicalEntry = (payload) =>
   request('/clinical-history', {
     method: 'POST',
     body: clean({
       appointment_id: payload.appointment_id,
+      diagnosis_code: payload.diagnosis_code,
       antecedentes: payload.antecedentes,
       motivo_consulta: payload.motivo_consulta,
       examen: payload.examen,

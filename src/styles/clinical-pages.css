@@ -1128,6 +1128,37 @@
   font-size: 13px;
 }
 
+.record-card__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+/* Código CIE-10 en listados y detalles clínicos. */
+.cie10-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 8px;
+  color: var(--blue-800);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  background: var(--blue-50);
+  border-radius: 999px;
+}
+
+.detail--cie10 dd {
+  color: var(--blue-800);
+}
+
+.detail--cie10 dd strong {
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Agenda: chips y tarjetas ---------- */
 .calendar-week {
   display: grid;

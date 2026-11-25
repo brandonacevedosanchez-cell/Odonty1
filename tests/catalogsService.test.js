@@ -1,6 +1,6 @@
 import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { getCups, normalizeCupsQuery, searchCups } from '../src/services/catalogsService.js';
+import { getCie10, getCups, normalizeCupsQuery, searchCie10, searchCups } from '../src/services/catalogsService.js';
 import * as tokens from '../src/services/tokenStorage.js';
 
 let calls;
@@ -51,4 +51,36 @@ test('GET /catalogs/cups/{code} codifica el código', async () => {
   await getCups(' 2321 ');
   assert.equal(calls[0].method, 'GET');
   assert.equal(calls[0].path, '/catalogs/cups/2321');
+});
+
+test('GET /catalogs/cie10 envía q, dental_only y limit', async () => {
+  await searchCie10({ q: '  caries  ' });
+  await searchCie10({ q: 'K02.1', dentalOnly: false, limit: 500 });
+
+  assert.deepEqual(calls.map(({ method, path }) => `${method} ${path}`), [
+    'GET /catalogs/cie10',
+    'GET /catalogs/cie10',
+  ]);
+  assert.equal(calls[0].search.get('q'), 'caries');
+  assert.equal(calls[0].search.get('dental_only'), 'true');
+  assert.equal(calls[0].search.get('limit'), '20');
+  assert.equal(calls[1].search.get('q'), 'K02.1');
+  assert.equal(calls[1].search.get('dental_only'), 'false');
+  assert.equal(calls[1].search.get('limit'), '50');
+  assert.equal(calls.every((call) => call.authorization === 'Bearer cups-test-access'), true);
+});
+
+test('el buscador CIE-10 no llama al backend con menos de 2 caracteres', async () => {
+  assert.deepEqual(await searchCie10({ q: 'a' }), []);
+  assert.deepEqual(await searchCie10({ q: '  ' }), []);
+  assert.equal(calls.length, 0);
+});
+
+test('GET /catalogs/cie10/{code} acepta el código con punto', async () => {
+  await getCie10('K02.1');
+  await getCie10(' K021 ');
+
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].path, '/catalogs/cie10/K02.1');
+  assert.equal(calls[1].path, '/catalogs/cie10/K021');
 });

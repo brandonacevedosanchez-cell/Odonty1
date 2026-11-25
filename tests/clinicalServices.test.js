@@ -118,6 +118,7 @@ test('las acciones de pacientes, historia, odontograma y notificaciones usan sus
   await createClinicalEntry({
     appointment_id: 31,
     patient_id: 21,
+    diagnosis_code: 'K021',
     motivo_consulta: 'Dolor',
     antecedentes: 'Ninguno',
     examen: 'Caries',
@@ -166,6 +167,7 @@ test('las acciones de pacientes, historia, odontograma y notificaciones usan sus
   });
   assert.deepEqual(calls[4].body, {
     appointment_id: 31,
+    diagnosis_code: 'K021',
     antecedentes: 'Ninguno',
     motivo_consulta: 'Dolor',
     examen: 'Caries',

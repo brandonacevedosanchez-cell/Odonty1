@@ -10,14 +10,17 @@ import { CLINICAL_TEXT_MIN_LENGTH } from '../../constants/apiValues.js';
 import { listAppointments } from '../../services/appointmentsService.js';
 import { createClinicalEntry, getClinicalEntry, listClinicalHistory } from '../../services/clinicalHistoryService.js';
 import { listPatients } from '../../services/patientsService.js';
+import { isValidCie10Code, normalizeCie10Code } from '../../utils/cie10.js';
 import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { formatDateTime } from '../../utils/format.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 import PatientAlertsBanner from '../pacientes/PatientAlertsBanner.jsx';
+import Cie10Search from './Cie10Search.jsx';
 
 const LIMIT = 10;
 const EMPTY = {
   appointment_id: '',
+  diagnosis_code: '',
   motivo_consulta: '',
   antecedentes: '',
   examen: '',
@@ -130,11 +133,16 @@ export default function ClinicalHistoryPage() {
       setFieldErrors({ [missing[0]]: `${missing[1]} debe tener al menos ${CLINICAL_TEXT_MIN_LENGTH} caracteres.` });
       return;
     }
+    if (!isValidCie10Code(values.diagnosis_code)) {
+      setFieldErrors({ diagnosis_code: 'Selecciona un diagnóstico CIE-10 válido del catálogo.' });
+      return;
+    }
     setSaving(true);
     try {
       // ClinicalEntryCreateIn no acepta patient_id: el backend lo deduce de la cita.
       await createClinicalEntry({
         appointment_id: Number(values.appointment_id),
+        diagnosis_code: normalizeCie10Code(values.diagnosis_code),
         motivo_consulta: values.motivo_consulta.trim(),
         antecedentes: values.antecedentes.trim() || undefined,
         examen: values.examen.trim(),
@@ -262,6 +270,22 @@ export default function ClinicalHistoryPage() {
                   <span className="field__hint">No hay citas disponibles. Crea una cita antes de registrar la consulta.</span>
                 )}
               </label>
+              <div className="field">
+                <span className="field__label">Diagnóstico (CIE-10)</span>
+                <Cie10Search
+                  id="clinical-diagnosis-code"
+                  value={values.diagnosis_code}
+                  onChange={(code) => {
+                    setValues((v) => ({ ...v, diagnosis_code: code }));
+                    setFieldErrors((current) => ({ ...current, diagnosis_code: '' }));
+                  }}
+                  disabled={saving}
+                  error={fieldErrors.diagnosis_code}
+                />
+                <span className="field__hint">
+                  Obligatorio. Busca desde el segundo carácter por código (K021 o K02.1) o por nombre.
+                </span>
+              </div>
               <div className="module-form-grid">
                 {FIELDS.map(([field, label]) => (
                   <label key={field} className={`field ${field === 'motivo_consulta' || field === 'antecedentes' ? 'module-form-grid__wide' : ''}`}>
@@ -304,14 +328,29 @@ export default function ClinicalHistoryPage() {
                 {entries.map((entry) => (
                   <li key={entry.id} className="record-card">
                     <button type="button" className="record-card__head" onClick={() => toggleEntry(entry)} aria-expanded={expanded === entry.id}>
-                      <span>
+                      <span className="record-card__heading">
                         <strong>{entry.motivo_consulta || 'Consulta clínica'}</strong>
+                        {entry.diagnosis_code && (
+                          <span className="cie10-badge">
+                            {entry.diagnosis_code}
+                            {entry.diagnosis_name ? ` · ${entry.diagnosis_name}` : ''}
+                          </span>
+                        )}
                         <span className="module-muted"> · {formatDateTime(entry.created_at)}</span>
                       </span>
                       <Icon name={expanded === entry.id ? 'chevron-down' : 'arrow-right'} size={16} />
                     </button>
                     {expanded === entry.id && shown && (
                       <dl className="details record-card__body">
+                        {shown.diagnosis_code && (
+                          <div className="detail detail--cie10">
+                            <dt>Diagnóstico CIE-10</dt>
+                            <dd>
+                              <strong>{shown.diagnosis_code}</strong>
+                              {shown.diagnosis_name ? ` · ${shown.diagnosis_name}` : ''}
+                            </dd>
+                          </div>
+                        )}
                         {FIELDS.map(([field, label]) => (
                           <div className="detail" key={field}>
                             <dt>{label}</dt>
