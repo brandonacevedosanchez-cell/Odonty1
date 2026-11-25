@@ -59,12 +59,13 @@ export const getCups = (code) => request(`/catalogs/cups/${encodeURIComponent(St
  * `dental_only` por defecto true (solo K00–K14); limit entre 1 y 50.
  * Devuelve list[Cie10Out].
  */
-export const searchCie10 = ({ q, dentalOnly = true, limit = CIE10_LIMIT_DEFAULT } = {}) => {
+export const searchCie10 = ({ q, dentalOnly = true, limit = CIE10_LIMIT_DEFAULT, signal } = {}) => {
   const query = normalizeCie10Query(q);
   if (query.length < CIE10_QUERY_MIN_LENGTH) return Promise.resolve([]);
   const safeLimit = Math.max(1, Math.min(CIE10_LIMIT_MAX, Number(limit) || CIE10_LIMIT_DEFAULT));
   return request(
     `/catalogs/cie10${buildQuery({ q: query, dental_only: dentalOnly, limit: safeLimit })}`,
+    { signal },
   );
 };
 

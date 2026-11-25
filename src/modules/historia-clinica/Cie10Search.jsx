@@ -31,6 +31,7 @@ export default function Cie10Search({
   const inputId = id ?? autoId;
   const listId = `${inputId}-listbox`;
   const rootRef = useRef(null);
+  const searchControllerRef = useRef(null);
 
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -78,25 +79,29 @@ export default function Cie10Search({
     }
 
     let active = true;
+    const controller = new AbortController();
     setLoading(true);
     setSearchError('');
-    searchCie10({ q: debouncedQuery, dentalOnly })
+    searchCie10({ q: debouncedQuery, dentalOnly, signal: controller.signal })
       .then((items) => {
         if (!active) return;
         setResults(Array.isArray(items) ? items : []);
         setActiveIndex(-1);
       })
       .catch((failure) => {
-        if (!active) return;
+        if (!active || controller.signal.aborted) return;
         setResults([]);
         setSearchError(getErrorMessage(failure));
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active && !controller.signal.aborted) setLoading(false);
       });
+    searchControllerRef.current = controller;
 
     return () => {
       active = false;
+      controller.abort();
+      if (searchControllerRef.current === controller) searchControllerRef.current = null;
     };
   }, [open, debouncedQuery, dentalOnly]);
 
@@ -171,6 +176,7 @@ export default function Cie10Search({
   }
 
   function handleChange(event) {
+    searchControllerRef.current?.abort();
     setQuery(event.target.value);
     setOpen(true);
     setActiveIndex(-1);

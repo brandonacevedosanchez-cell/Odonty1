@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ApiError, parseValidationErrors, stripValueError } from '../src/utils/errors.js';
+import {
+  ApiError,
+  getFormErrorMessage,
+  parseValidationErrors,
+  stripValueError,
+} from '../src/utils/errors.js';
 
 test('quita el prefijo "Value error,"', () => {
   assert.equal(stripValueError('Value error, El telefono debe tener 10 digitos numericos'), 'El telefono debe tener 10 digitos numericos');
@@ -68,4 +73,10 @@ test('mensajes por defecto en español para 409, 423 y red', () => {
 
 test('detail de texto se muestra tal cual en 401', () => {
   assert.equal(new ApiError({ status: 401, detail: 'Credenciales invalidas' }).message, 'Credenciales invalidas');
+});
+
+test('detail textual 400 se conserva literalmente en el formulario', () => {
+  const detail = ' Value error, La cita aún no ha empezado. ';
+  const error = new ApiError({ status: 400, detail });
+  assert.equal(getFormErrorMessage(error), detail);
 });

@@ -18,7 +18,7 @@ import {
 } from '../../services/odontogramService.js';
 import { listPatients } from '../../services/patientsService.js';
 import { evaluateRegistrationWindow } from '../../utils/appointmentWindow.js';
-import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
+import { getErrorMessage, getFieldErrors, getFormErrorMessage } from '../../utils/errors.js';
 import { formatDateTime } from '../../utils/format.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 import PatientAlertsBanner from '../pacientes/PatientAlertsBanner.jsx';
@@ -218,7 +218,11 @@ export default function OdontogramPage() {
     } catch (error) {
       const validationErrors = getFieldErrors(error);
       setFieldErrors(validationErrors);
-      setFormError(Object.keys(validationErrors).length ? '' : getErrorMessage(error));
+      setFormError(
+        error?.status === 400 && typeof error.detail === 'string'
+          ? error.detail
+          : Object.keys(validationErrors).length ? '' : getFormErrorMessage(error),
+      );
     } finally {
       setSaving(false);
     }
@@ -241,7 +245,11 @@ export default function OdontogramPage() {
     setClarificationError('');
     try {
       const updated = await createOdontogramClarification(clarificationTarget.id, text);
-      const saved = updated && typeof updated === 'object' && updated.id ? updated : clarificationTarget;
+      if (!updated || typeof updated !== 'object' || !Array.isArray(updated.clarifications)) {
+        setClarificationError('El servidor no devolvió el registro del odontograma actualizado con sus notas aclaratorias.');
+        return;
+      }
+      const saved = updated;
       setEntryOverrides((current) => ({ ...current, [saved.id]: saved }));
       setClarificationTarget(null);
       toast.success('Nota aclaratoria agregada.');

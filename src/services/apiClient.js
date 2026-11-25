@@ -22,7 +22,7 @@ export function setAuthHandlers(next) {
 }
 
 /** Petición de bajo nivel: sin lógica de sesión. Lanza ApiError ante cualquier fallo. */
-async function send(path, { method = 'GET', body, token, withMeta = false } = {}) {
+async function send(path, { method = 'GET', body, token, withMeta = false, signal } = {}) {
   if (!API_URL) {
     throw new ApiError({
       status: 0,
@@ -32,6 +32,9 @@ async function send(path, { method = 'GET', body, token, withMeta = false } = {}
   }
 
   const controller = new AbortController();
+  const abortFromCaller = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener('abort', abortFromCaller, { once: true });
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   const headers = { Accept: 'application/json' };
@@ -59,9 +62,11 @@ async function send(path, { method = 'GET', body, token, withMeta = false } = {}
   } catch (error) {
     // Red caída, CORS o tiempo agotado: NO es un fallo de autenticación.
     const aborted = error?.name === 'AbortError';
-    throw new ApiError({ status: 0, code: aborted ? 'TIMEOUT' : 'NETWORK' });
+    const code = signal?.aborted ? 'ABORTED' : aborted ? 'TIMEOUT' : 'NETWORK';
+    throw new ApiError({ status: 0, code });
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort', abortFromCaller);
   }
 
   const rawTotal = response.headers?.get?.('X-Total-Count');

@@ -76,6 +76,26 @@ test('el buscador CIE-10 no llama al backend con menos de 2 caracteres', async (
   assert.equal(calls.length, 0);
 });
 
+test('searchCie10 propaga la señal para cancelar búsquedas obsoletas', async () => {
+  const controller = new AbortController();
+  let fetchSignal;
+  globalThis.fetch = async (_url, init) => {
+    fetchSignal = init.signal;
+    return new Promise((_resolve, reject) => {
+      init.signal.addEventListener('abort', () => {
+        const error = new Error('aborted');
+        error.name = 'AbortError';
+        reject(error);
+      }, { once: true });
+    });
+  };
+
+  const pending = searchCie10({ q: 'caries', signal: controller.signal });
+  controller.abort();
+  await assert.rejects(() => pending, (error) => error.status === 0 && error.code === 'ABORTED');
+  assert.equal(fetchSignal.aborted, true);
+});
+
 test('GET /catalogs/cie10/{code} acepta el código con punto', async () => {
   await getCie10('K02.1');
   await getCie10(' K021 ');

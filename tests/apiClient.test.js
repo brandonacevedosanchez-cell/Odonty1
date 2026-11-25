@@ -216,3 +216,23 @@ test('envía Authorization: Bearer en rutas protegidas', async () => {
   await request('/users');
   assert.equal(calls[0].auth, 'Bearer tok');
 });
+
+test('una señal AbortSignal cancela la petición en curso', async () => {
+  const controller = new AbortController();
+  let fetchSignal;
+  globalThis.fetch = async (_url, init) => {
+    fetchSignal = init.signal;
+    return new Promise((_resolve, reject) => {
+      init.signal.addEventListener('abort', () => {
+        const error = new Error('aborted');
+        error.name = 'AbortError';
+        reject(error);
+      }, { once: true });
+    });
+  };
+
+  const pending = request('/catalogs/cie10?q=caries', { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(() => pending, (error) => error.status === 0 && error.code === 'ABORTED');
+  assert.equal(fetchSignal.aborted, true);
+});
