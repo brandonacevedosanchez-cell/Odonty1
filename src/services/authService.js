@@ -82,11 +82,38 @@ export const resetPassword = ({ email, code, newPassword }) =>
     auth: false,
   });
 
+/** PATCH /auth/me. Solo nombre y teléfono; correo, documento y rol los cambia el admin. */
+export const updateMe = ({ full_name, phone_number }) =>
+  request('/auth/me', {
+    method: 'PATCH',
+    body: Object.fromEntries(
+      Object.entries({ full_name, phone_number }).filter(([, value]) => value !== undefined),
+    ),
+  });
+
+/** GET /auth/sessions → SessionOut[] (la más reciente primero). */
+export const listSessions = () => request('/auth/sessions');
+
+/** DELETE /auth/sessions/{id} (204). */
+export const closeSession = (sessionId) =>
+  request(`/auth/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+
+/** POST /auth/sessions/revoke-others → { detail, closed }. */
+export const closeOtherSessions = () =>
+  request('/auth/sessions/revoke-others', { method: 'POST' });
+
 /** POST /auth/mfa/setup (Bearer). Devuelve MFASetupOut { secret, otpauth_uri }. */
 export const setupMfa = () => request('/auth/mfa/setup', { method: 'POST' });
 
-/** POST /auth/mfa/enable (Bearer). Body MFACodeIn. */
+/** POST /auth/mfa/enable (Bearer). Devuelve { detail, backup_codes[8], aviso }. */
 export const enableMfa = (code) => request('/auth/mfa/enable', { method: 'POST', body: { code } });
 
-/** POST /auth/mfa/disable (Bearer). Body MFACodeIn. */
+/** POST /auth/mfa/disable (Bearer). Acepta 6 dígitos o un código de respaldo. */
 export const disableMfa = (code) => request('/auth/mfa/disable', { method: 'POST', body: { code } });
+
+/** GET /auth/mfa/backup-codes → { mfa_enabled, remaining, total, generated_at }. */
+export const getBackupCodeStatus = () => request('/auth/mfa/backup-codes');
+
+/** POST /auth/mfa/backup-codes. Genera 8 códigos nuevos; invalida los anteriores. */
+export const generateBackupCodes = (code) =>
+  request('/auth/mfa/backup-codes', { method: 'POST', body: { code } });

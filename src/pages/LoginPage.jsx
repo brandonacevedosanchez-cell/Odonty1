@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import AuthShell from '../components/AuthShell.jsx';
 import { Alert, Spinner } from '../components/Feedback.jsx';
 import { PasswordField, TextField } from '../components/FormField.jsx';
+import { FIELD_LIMITS } from '../constants/fieldLimits.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { SLOW_SERVER_MESSAGE, useSlowLoading } from '../hooks/useSlowLoading.js';
 import { ApiError, getErrorMessage } from '../utils/errors.js';
@@ -63,6 +64,7 @@ export default function LoginPage() {
           error={emailError}
           autoComplete="username"
           placeholder="nombre@correo.com"
+          maxLength={FIELD_LIMITS.email.max}
           disabled={submitting}
           autoFocus
         />
@@ -73,6 +75,7 @@ export default function LoginPage() {
           onBlur={() => setTouched((t) => ({ ...t, password: true }))}
           error={passwordError}
           autoComplete="current-password"
+          maxLength={FIELD_LIMITS.password.max}
           disabled={submitting}
         />
 

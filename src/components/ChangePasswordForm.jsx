@@ -3,8 +3,11 @@ import { Alert, Spinner } from './Feedback.jsx';
 import { PasswordField } from './FormField.jsx';
 import Icon from './Icon.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { FIELD_LIMITS } from '../constants/fieldLimits.js';
+import useSubscriptionReadOnly from '../hooks/useSubscriptionReadOnly.js';
 import { SLOW_SERVER_MESSAGE, useSlowLoading } from '../hooks/useSlowLoading.js';
 import { ApiError, getErrorMessage } from '../utils/errors.js';
+import { passwordSubmitDisabled } from '../utils/settingsReadOnly.js';
 import { hasErrors, passwordChecks, validatePassword } from '../utils/validators.js';
 
 function validate(values) {
@@ -21,6 +24,7 @@ function validate(values) {
  */
 export default function ChangePasswordForm({ onSuccess, currentLabel = 'Contraseña actual' }) {
   const { updatePassword } = useAuth();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const [values, setValues] = useState({ current: '', next: '', confirm: '' });
   const [touched, setTouched] = useState({});
   const [serverErrors, setServerErrors] = useState({});
@@ -39,6 +43,7 @@ export default function ChangePasswordForm({ onSuccess, currentLabel = 'Contrase
   const errors = validate(values);
   const showError = (field) => (touched[field] || touched.all ? serverErrors[field] || errors[field] : serverErrors[field] || '');
   const checks = passwordChecks(values.next);
+  const submitDisabled = passwordSubmitDisabled({ subscriptionReadOnly, submitting });
 
   const update = (field) => (event) => {
     setValues((current) => ({ ...current, [field]: event.target.value }));
@@ -48,7 +53,7 @@ export default function ChangePasswordForm({ onSuccess, currentLabel = 'Contrase
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (submitting) return;
+    if (subscriptionReadOnly || submitting) return;
     setTouched({ all: true });
     setFormError('');
     if (hasErrors(errors)) return;
@@ -73,6 +78,9 @@ export default function ChangePasswordForm({ onSuccess, currentLabel = 'Contrase
 
   return (
     <form onSubmit={handleSubmit} noValidate className="form">
+      {subscriptionReadOnly && (
+        <Alert type="error">La suscripción está en modo solo lectura; no se puede cambiar la contraseña.</Alert>
+      )}
       {formError && <Alert type="error">{formError}</Alert>}
 
       <PasswordField
@@ -82,7 +90,8 @@ export default function ChangePasswordForm({ onSuccess, currentLabel = 'Contrase
         onBlur={blur('current')}
         error={showError('current_password')}
         autoComplete="current-password"
-        disabled={submitting}
+        maxLength={FIELD_LIMITS.password.max}
+        disabled={submitDisabled}
       />
       <PasswordField
         label="Nueva contraseña"
@@ -91,7 +100,8 @@ export default function ChangePasswordForm({ onSuccess, currentLabel = 'Contrase
         onBlur={blur('next')}
         error={showError('new_password')}
         autoComplete="new-password"
-        disabled={submitting}
+        maxLength={FIELD_LIMITS.password.max}
+        disabled={submitDisabled}
       />
 
       <ul className="checks" aria-label="Requisitos de la contraseña">
@@ -110,10 +120,11 @@ export default function ChangePasswordForm({ onSuccess, currentLabel = 'Contrase
         onBlur={blur('confirm')}
         error={showError('confirm')}
         autoComplete="new-password"
-        disabled={submitting}
+        maxLength={FIELD_LIMITS.password.max}
+        disabled={submitDisabled}
       />
 
-      <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
+      <button type="submit" className="btn btn--primary btn--block" disabled={submitDisabled}>
         {submitting && <Spinner size={16} />}
         {submitting ? 'Guardando…' : 'Cambiar contraseña'}
       </button>

@@ -4,6 +4,7 @@ import AuthShell from '../components/AuthShell.jsx';
 import { Alert, Spinner } from '../components/Feedback.jsx';
 import { PasswordField, TextField } from '../components/FormField.jsx';
 import Icon from '../components/Icon.jsx';
+import { FIELD_LIMITS } from '../constants/fieldLimits.js';
 import { SLOW_SERVER_MESSAGE, useSlowLoading } from '../hooks/useSlowLoading.js';
 import { requestPasswordReset, resetPassword } from '../services/authService.js';
 import { ApiError, getErrorMessage } from '../utils/errors.js';
@@ -133,13 +134,13 @@ export default function ForgotPasswordPage() {
           <TextField
             label="Código de verificación"
             value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, FIELD_LIMITS.otpCode.max))}
             onBlur={() => setTouched((current) => ({ ...current, code: true }))}
             error={showError('code', validateOtp(code))}
             inputMode="numeric"
             autoComplete="one-time-code"
             placeholder="000000"
-            maxLength={6}
+            maxLength={FIELD_LIMITS.otpCode.max}
             disabled={submitting}
             autoFocus
           />
@@ -152,6 +153,7 @@ export default function ForgotPasswordPage() {
             error={passwordServerError || ((touched.password || touched.all) ? validatePassword(password) : '')}
             autoComplete="new-password"
             hint="Mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo."
+            maxLength={FIELD_LIMITS.password.max}
             disabled={submitting}
           />
 
@@ -171,6 +173,7 @@ export default function ForgotPasswordPage() {
             onBlur={() => setTouched((current) => ({ ...current, confirm: true }))}
             error={showError('confirm', !confirm ? 'Confirma la nueva contraseña.' : confirm !== password ? 'Las contraseñas no coinciden.' : '')}
             autoComplete="new-password"
+            maxLength={FIELD_LIMITS.password.max}
             disabled={submitting}
           />
 
@@ -202,6 +205,7 @@ export default function ForgotPasswordPage() {
           error={showError('email', validateEmail(email))}
           autoComplete="email"
           placeholder="nombre@correo.com"
+          maxLength={FIELD_LIMITS.email.max}
           disabled={submitting}
           autoFocus
         />
