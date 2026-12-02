@@ -3,7 +3,7 @@ services:
     build:
       context: .
       args:
-        VITE_API_URL: ${VITE_API_URL:-https://odontyoriginal-1.onrender.com}
+        VITE_API_URL: ${VITE_API_URL:?define VITE_API_URL con la URL base del backend}
     image: odonty-frontend:latest
     container_name: odonty-frontend
     ports:
