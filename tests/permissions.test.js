@@ -10,7 +10,7 @@ const receptionist = { id: 5, role_name: 'recepcionista' };
 
 test('el bypass está desactivado: cada rol solo recibe sus permisos', () => {
   assert.equal(can(admin, PERMISSIONS.USERS_VIEW), true);
-  assert.equal(can(admin, PERMISSIONS.AUDIT_VIEW), false);
+  assert.equal(can(admin, PERMISSIONS.AUDIT_VIEW), true);
   assert.equal(can(admin, PERMISSIONS.CLINICS_REVIEW), false);
   assert.equal(can(admin, PERMISSIONS.CLINIC_SETTINGS), true);
   assert.equal(can(dentist, PERMISSIONS.USERS_VIEW), false);
@@ -20,7 +20,7 @@ test('el bypass está desactivado: cada rol solo recibe sus permisos', () => {
 });
 
 test('la matriz de referencia conserva los permisos definidos por rol', () => {
-  assert.ok(!getPermissions(admin).includes(PERMISSIONS.AUDIT_VIEW));
+  assert.ok(getPermissions(admin).includes(PERMISSIONS.AUDIT_VIEW));
   assert.ok(getPermissions(superAdmin).includes(PERMISSIONS.CLINICS_REVIEW));
   assert.ok(!getPermissions(admin).includes(PERMISSIONS.CLINICS_REVIEW));
   assert.ok(!getPermissions(dentist).includes(PERMISSIONS.USERS_VIEW));

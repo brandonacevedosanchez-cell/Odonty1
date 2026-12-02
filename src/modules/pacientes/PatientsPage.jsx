@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { Alert, EmptyState, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import Icon from '../../components/Icon.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
@@ -18,14 +19,18 @@ import {
 } from '../../services/patientsService.js';
 import { downloadClinicalHistoryPdf } from '../../services/clinicalHistoryService.js';
 import { ApiError, getErrorMessage, getFieldErrors } from '../../utils/errors.js';
+import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
+import { readPatientsQuery } from '../../utils/patientsSearch.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 import {
   isMinor,
   validateBirthDate,
   validateEmail,
   validateFullName,
+  validateNameParts,
   validateOptionalText,
   validatePatientDocument,
+  validatePatientNotes,
   validateRequired,
 } from '../../utils/validators.js';
 import PatientClinicalFields, {
@@ -39,14 +44,13 @@ import { validatePatientMinistryFields } from '../../utils/ministryFields.js';
 
 const LIMIT = 10;
 const OPTIONAL_TEXT_LIMITS = {
-  eps: 100,
-  address: 255,
-  guardian_full_name: 150,
-  guardian_relationship: 50,
-  emergency_contact_name: 150,
-  allergies: 1000,
-  current_medications: 1000,
-  medical_conditions: 1000,
+  address: FIELD_LIMITS.patientAddress,
+  guardian_full_name: FIELD_LIMITS.patientGuardianName,
+  guardian_relationship: FIELD_LIMITS.patientGuardianRelationship,
+  emergency_contact_name: FIELD_LIMITS.patientEmergencyContactName,
+  allergies: FIELD_LIMITS.patientAlerts,
+  current_medications: FIELD_LIMITS.patientAlerts,
+  medical_conditions: FIELD_LIMITS.patientAlerts,
 };
 
 const EMPTY_CREATE = {
@@ -137,9 +141,12 @@ export default function PatientsPage() {
   const canCreate = can(PERMISSIONS.PATIENTS_CREATE);
   const canEdit = can(PERMISSIONS.PATIENTS_EDIT);
   const canViewClinicalHistory = can(PERMISSIONS.CLINICAL_HISTORY_VIEW);
+  const canViewAudit = can(PERMISSIONS.AUDIT_VIEW);
 
-  const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const location = useLocation();
+  const queryFromUrl = readPatientsQuery(location.search);
+  const [query, setQuery] = useState(queryFromUrl);
+  const [debouncedQuery, setDebouncedQuery] = useState(queryFromUrl);
   const [offset, setOffset] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
   const [values, setValues] = useState(EMPTY_CREATE);
@@ -166,6 +173,12 @@ export default function PatientsPage() {
     { enabled: canView, deps: [debouncedQuery, offset] },
   );
 
+  // La URL manda cuando llega una búsqueda desde el topbar (incluida otra igual).
+  useEffect(() => {
+    setQuery(queryFromUrl);
+    setOffset(0);
+  }, [location.key, queryFromUrl]);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setOffset(0);
@@ -189,17 +202,18 @@ export default function PatientsPage() {
   const errors = useMemo(() => {
     const firstNameError = validateRequired(values.first_name, 'El nombre');
     const lastNameError = validateRequired(values.last_name, 'El apellido');
-    const fullNameError = !firstNameError && !lastNameError ? validateFullName(fullName) : '';
+    const namePartsError = !firstNameError && !lastNameError
+      ? validateNameParts(values.first_name, values.last_name)
+      : '';
     return {
-      first_name: firstNameError || fullNameError,
+      first_name: firstNameError || namePartsError,
       last_name: lastNameError,
       document_type: validateRequired(values.document_type, 'El tipo de documento'),
       document_number: validatePatientDocument(values.document_number),
-      email: validateEmail(values.email),
+      email: validateEmail(values.email, FIELD_LIMITS.patientEmail),
       phone_number: validateRequired(values.phone_number, 'El teléfono'),
       birth_date: validateBirthDate(values.birth_date),
       gender: validateRequired(values.gender, 'El sexo'),
-      eps: validateOptionalText(values.eps, OPTIONAL_TEXT_LIMITS.eps, 'La EPS'),
       ...validatePatientMinistryFields(values),
       guardian_full_name: validateOptionalText(
         values.guardian_full_name,
@@ -224,47 +238,52 @@ export default function PatientsPage() {
       ),
       ...guardianErrors(values, createIsMinor),
     };
-  }, [values, fullName, createIsMinor]);
+  }, [values, createIsMinor]);
 
   const editErrors = useMemo(() => ({
     full_name: validateFullName(editValues.full_name),
     document_type: validateRequired(editValues.document_type, 'El tipo de documento'),
     document_number: validatePatientDocument(editValues.document_number),
-    email: validateEmail(editValues.email),
+    email: validateEmail(editValues.email, FIELD_LIMITS.patientEmail, selected?.email),
     phone_number: validateRequired(editValues.phone_number, 'El teléfono'),
     birth_date: validateBirthDate(editValues.birth_date),
     gender: validateRequired(editValues.gender, 'El sexo'),
-    eps: validateOptionalText(editValues.eps, OPTIONAL_TEXT_LIMITS.eps, 'La EPS'),
-    address: validateOptionalText(editValues.address, OPTIONAL_TEXT_LIMITS.address, 'La dirección'),
+    address: validateOptionalText(editValues.address, OPTIONAL_TEXT_LIMITS.address, 'La dirección', selected?.address),
     ...validatePatientMinistryFields(editValues),
     guardian_full_name: validateOptionalText(
       editValues.guardian_full_name,
       OPTIONAL_TEXT_LIMITS.guardian_full_name,
       'El nombre del responsable',
+      selected?.guardian_full_name,
     ),
     guardian_relationship: validateOptionalText(
       editValues.guardian_relationship,
       OPTIONAL_TEXT_LIMITS.guardian_relationship,
       'El parentesco',
+      selected?.guardian_relationship,
     ),
     emergency_contact_name: validateOptionalText(
       editValues.emergency_contact_name,
       OPTIONAL_TEXT_LIMITS.emergency_contact_name,
       'El nombre del contacto de emergencia',
+      selected?.emergency_contact_name,
     ),
-    allergies: validateOptionalText(editValues.allergies, OPTIONAL_TEXT_LIMITS.allergies, 'Las alergias'),
+    allergies: validateOptionalText(editValues.allergies, OPTIONAL_TEXT_LIMITS.allergies, 'Las alergias', selected?.allergies),
     current_medications: validateOptionalText(
       editValues.current_medications,
       OPTIONAL_TEXT_LIMITS.current_medications,
       'Los medicamentos actuales',
+      selected?.current_medications,
     ),
     medical_conditions: validateOptionalText(
       editValues.medical_conditions,
       OPTIONAL_TEXT_LIMITS.medical_conditions,
       'Las condiciones médicas',
+      selected?.medical_conditions,
     ),
+    notes: validatePatientNotes(editValues.notes, selected?.notes),
     ...guardianErrors(editValues, editIsMinor),
-  }), [editValues, editIsMinor]);
+  }), [editValues, editIsMinor, selected]);
 
   const showError = (field) => serverErrors[field] || (touched[field] || touched.all ? errors[field] : '');
   const showEditError = (field) => editFieldErrors[field] || editErrors[field];
@@ -279,7 +298,7 @@ export default function PatientsPage() {
   };
   const update = (field) => (event) => {
     const value = field === 'document_number'
-      ? event.target.value.replace(/\D/g, '').slice(0, 10)
+      ? event.target.value.replace(/\D/g, '').slice(0, FIELD_LIMITS.patientDocumentNumber.max)
       : event.target.value;
     updateField(field, value);
   };
@@ -585,7 +604,7 @@ export default function PatientsPage() {
                   onBlur={blur('first_name')}
                   disabled={saving}
                   autoComplete="off"
-                  maxLength={75}
+                  maxLength={FIELD_LIMITS.patientFirstName.max}
                   required
                 />
                 {showError('first_name') && <p className="field__error">{showError('first_name')}</p>}
@@ -599,7 +618,7 @@ export default function PatientsPage() {
                   onBlur={blur('last_name')}
                   disabled={saving}
                   autoComplete="off"
-                  maxLength={75}
+                  maxLength={FIELD_LIMITS.patientLastName.max}
                   required
                 />
                 {showError('last_name') && <p className="field__error">{showError('last_name')}</p>}
@@ -620,7 +639,7 @@ export default function PatientsPage() {
                   onBlur={blur('document_number')}
                   disabled={saving}
                   inputMode="numeric"
-                  maxLength={10}
+                  maxLength={FIELD_LIMITS.patientDocumentNumber.max}
                   autoComplete="off"
                   required
                 />
@@ -636,7 +655,7 @@ export default function PatientsPage() {
                   onBlur={blur('email')}
                   disabled={saving}
                   autoComplete="off"
-                  maxLength={255}
+                  maxLength={FIELD_LIMITS.patientEmail.max}
                   required
                 />
                 {showError('email') && <p className="field__error">{showError('email')}</p>}
@@ -651,6 +670,7 @@ export default function PatientsPage() {
                   onBlur={blur('phone_number')}
                   disabled={saving}
                   autoComplete="off"
+                  maxLength={FIELD_LIMITS.patientPhone.max}
                   required
                 />
                 {showError('phone_number') && <p className="field__error">{showError('phone_number')}</p>}
@@ -709,22 +729,22 @@ export default function PatientsPage() {
                 <div className="module-form-grid">
                   <label className="field">
                     <span className="field__label">Nombre del responsable <RequiredMark /></span>
-                    <input className="input" maxLength={150} required {...{ value: values.guardian_full_name, onChange: update('guardian_full_name'), disabled: saving }} />
+                    <input className="input" maxLength={FIELD_LIMITS.patientGuardianName.max} required {...{ value: values.guardian_full_name, onChange: update('guardian_full_name'), disabled: saving }} />
                     {showError('guardian_full_name') && <p className="field__error">{showError('guardian_full_name')}</p>}
                   </label>
                   <label className="field">
                     <span className="field__label">Documento del responsable <RequiredMark /></span>
-                    <input className="input" required {...{ value: values.guardian_document_number, onChange: update('guardian_document_number'), disabled: saving }} />
+                    <input className="input" maxLength={FIELD_LIMITS.patientGuardianDocumentNumber.max} required {...{ value: values.guardian_document_number, onChange: update('guardian_document_number'), disabled: saving }} />
                     {showError('guardian_document_number') && <p className="field__error">{showError('guardian_document_number')}</p>}
                   </label>
                   <label className="field">
                     <span className="field__label">Teléfono del responsable <RequiredMark /></span>
-                    <input className="input" type="tel" required {...{ value: values.guardian_phone, onChange: update('guardian_phone'), disabled: saving }} />
+                    <input className="input" type="tel" maxLength={FIELD_LIMITS.patientGuardianPhone.max} required {...{ value: values.guardian_phone, onChange: update('guardian_phone'), disabled: saving }} />
                     {showError('guardian_phone') && <p className="field__error">{showError('guardian_phone')}</p>}
                   </label>
                   <label className="field">
                     <span className="field__label">Parentesco <RequiredMark /></span>
-                    <input className="input" maxLength={50} required {...{ value: values.guardian_relationship, onChange: update('guardian_relationship'), disabled: saving }} />
+                    <input className="input" maxLength={FIELD_LIMITS.patientGuardianRelationship.max} required {...{ value: values.guardian_relationship, onChange: update('guardian_relationship'), disabled: saving }} />
                     {showError('guardian_relationship') && <p className="field__error">{showError('guardian_relationship')}</p>}
                   </label>
                 </div>
@@ -748,10 +768,10 @@ export default function PatientsPage() {
                       value={values[field]}
                       onChange={update(field)}
                       disabled={saving}
-                      maxLength={1000}
+                      maxLength={FIELD_LIMITS.patientAlerts.max}
                       placeholder="Opcional"
                     />
-                    <span className="field__hint">Máximo 1000 caracteres.</span>
+                    <span className="field__hint">Máximo {FIELD_LIMITS.patientAlerts.max} caracteres.</span>
                     {showError(field) && <p className="field__error">{showError(field)}</p>}
                   </label>
                 ))}
@@ -786,6 +806,14 @@ export default function PatientsPage() {
               </p>
             </div>
             <div className="module-section-heading__actions">
+              {canViewAudit && selected.id != null && (
+                <Link
+                  className="btn btn--secondary btn--sm"
+                  to={`/auditoria?entity_type=patient&entity_id=${encodeURIComponent(selected.id)}`}
+                >
+                  <Icon name="audit" size={15} /> Ver historial de cambios
+                </Link>
+              )}
               {canViewClinicalHistory && (
                 <button
                   type="button"
@@ -812,7 +840,7 @@ export default function PatientsPage() {
               <div className="module-form-grid">
                 <label className="field module-form-grid__wide">
                   <span className="field__label">Nombre completo <RequiredMark /></span>
-                  <input className="input" maxLength={150} required {...editInput('full_name')} />
+                  <input className="input" maxLength={maxLengthFor(FIELD_LIMITS.patientFullName, selected?.full_name)} required {...editInput('full_name')} />
                   {showEditError('full_name') && <p className="field__error">{showEditError('full_name')}</p>}
                 </label>
                 <label className="field">
@@ -824,22 +852,23 @@ export default function PatientsPage() {
                 </label>
                 <label className="field">
                   <span className="field__label">Número de documento <RequiredMark /></span>
-                  <input className="input" inputMode="numeric" maxLength={10} required {...editInput('document_number')} />
+                  <input className="input" inputMode="numeric" maxLength={FIELD_LIMITS.patientDocumentNumber.max} required {...editInput('document_number')} />
                   {showEditError('document_number') && <p className="field__error">{showEditError('document_number')}</p>}
                 </label>
                 <label className="field">
                   <span className="field__label">Correo electrónico <RequiredMark /></span>
-                  <input className="input" type="email" maxLength={255} required {...editInput('email')} />
+                  <input className="input" type="email" maxLength={maxLengthFor(FIELD_LIMITS.patientEmail, selected?.email)} required {...editInput('email')} />
                   {showEditError('email') && <p className="field__error">{showEditError('email')}</p>}
                 </label>
                 <label className="field">
                   <span className="field__label">Teléfono <RequiredMark /></span>
-                  <input className="input" type="tel" required {...editInput('phone_number')} />
+                  <input className="input" type="tel" maxLength={maxLengthFor(FIELD_LIMITS.patientPhone, selected?.phone_number)} required {...editInput('phone_number')} />
                   {showEditError('phone_number') && <p className="field__error">{showEditError('phone_number')}</p>}
                 </label>
 
                 <PatientClinicalFields
                   values={editValues}
+                  originalValues={selected}
                   onChange={updateEdit}
                   disabled={!canEdit || editSaving}
                   errors={Object.fromEntries(
@@ -877,6 +906,7 @@ export default function PatientsPage() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Buscar por nombre, correo o documento"
               aria-label="Buscar pacientes"
+              maxLength={FIELD_LIMITS.searchQuery.max}
               disabled={loading}
             />
           </label>
