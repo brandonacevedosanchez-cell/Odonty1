@@ -3,7 +3,8 @@ import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import { usePermissions } from '../hooks/usePermissions.js';
 import { CLINICAL_MODULES, NAV_SECTIONS } from '../routes/navigation.js';
-import { getPermissions } from '../utils/permissions.js';
+import { initials } from '../utils/format.js';
+import { getPermissions, roleLabel } from '../utils/permissions.js';
 
 function NavItem({ item, onNavigate }) {
   return (
@@ -34,7 +35,10 @@ export default function Sidebar({ open, onClose, onSignOut }) {
       <div className={`sidebar-overlay ${open ? 'sidebar-overlay--visible' : ''}`.trim()} onClick={onClose} aria-hidden="true" />
       <aside className={`sidebar ${open ? 'sidebar--open' : ''}`.trim()} aria-label="Barra lateral">
         <div className="sidebar__header">
-          <Logo light />
+          <div className="sidebar__brand">
+            <Logo light />
+            <span className="sidebar__brand-subtitle">Gestión odontológica</span>
+          </div>
           <button type="button" className="sidebar__close" onClick={onClose} aria-label="Cerrar menú">
             <Icon name="x" size={20} />
           </button>
@@ -62,12 +66,25 @@ export default function Sidebar({ open, onClose, onSignOut }) {
           <div className="nav__section">
             <p className="nav__title">Cuenta</p>
             <NavItem item={{ id: 'settings', label: 'Configuración', path: '/configuracion', icon: 'settings' }} onNavigate={onClose} />
-            <button type="button" className="nav__link nav__button" onClick={onSignOut}>
-              <Icon name="logout" size={19} />
-              <span>Cerrar sesión</span>
-            </button>
           </div>
         </nav>
+
+        <div className="sidebar__user">
+          <span className="sidebar-user__avatar" aria-hidden="true">{initials(user?.full_name)}</span>
+          <span className="sidebar-user__info">
+            <span className="sidebar-user__name" title={user?.full_name || 'Usuario'}>{user?.full_name || 'Usuario'}</span>
+            <span className="sidebar-user__role">{roleLabel(user?.role_name)}</span>
+          </span>
+          <button
+            type="button"
+            className="sidebar-user__logout"
+            onClick={onSignOut}
+            aria-label="Cerrar sesión"
+            title="Cerrar sesión"
+          >
+            <Icon name="logout" size={18} />
+          </button>
+        </div>
       </aside>
     </>
   );

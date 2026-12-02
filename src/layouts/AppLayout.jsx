@@ -47,7 +47,7 @@ export default function AppLayout() {
     <div className="app-shell">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onSignOut={handleSignOut} />
       <div className="app-shell__main">
-        <Topbar onMenu={() => setSidebarOpen(true)} onSignOut={handleSignOut} />
+        <Topbar onMenu={() => setSidebarOpen(true)} />
         <main className="content" id="contenido">
           {PREVIEW_MODE && (
             <div className="alert alert--info" role="status">
