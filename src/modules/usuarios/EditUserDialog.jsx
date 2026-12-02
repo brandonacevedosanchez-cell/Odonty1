@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import { TextField } from '../../components/FormField.jsx';
 import { validateEmail, validateFullName } from '../../utils/validators.js';
+import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
 import { validateProfessionalRegistry } from '../../utils/ministryFields.js';
 
 const EMPTY = { full_name: '', email: '', phone_number: '', professional_registry: '' };
@@ -74,7 +75,7 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
         error={showError('full_name')}
         disabled={loading}
         autoComplete="off"
-        maxLength={150}
+        maxLength={maxLengthFor(FIELD_LIMITS.fullName, target.full_name)}
       />
       <TextField
         label="Correo electrónico"
@@ -88,6 +89,7 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
         error={showError('email')}
         disabled={loading}
         autoComplete="off"
+        maxLength={maxLengthFor(FIELD_LIMITS.email, target.email)}
       />
       <TextField
         label="Teléfono"
@@ -100,6 +102,7 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
         inputMode="tel"
         disabled={loading}
         autoComplete="off"
+        maxLength={maxLengthFor(FIELD_LIMITS.phoneNumber, target.phone_number)}
       />
       {target.role_name === 'odontologo' && (
         <TextField
@@ -113,7 +116,7 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
           error={showError('professional_registry')}
           disabled={loading}
           autoComplete="off"
-          maxLength={20}
+          maxLength={FIELD_LIMITS.professionalRegistry.max}
         />
       )}
     </ConfirmDialog>

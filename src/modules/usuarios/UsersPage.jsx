@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/Feedback.jsx';
 import Icon from '../../components/Icon.jsx';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
@@ -173,6 +174,7 @@ export default function UsersPage() {
               aria-label="Buscar usuarios por nombre, correo o documento"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              maxLength={FIELD_LIMITS.searchQuery.max}
               disabled={loading}
             />
           </label>

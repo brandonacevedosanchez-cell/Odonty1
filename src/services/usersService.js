@@ -1,5 +1,5 @@
 import { buildQuery, request, requestPaginated } from './apiClient.js';
-import { PREVIEW_AUDIT_LOG, PREVIEW_MODE, PREVIEW_USERS, previewWriteError } from '../config/preview.js';
+import { PREVIEW_MODE, PREVIEW_USERS, previewWriteError } from '../config/preview.js';
 import { normalizeText } from '../utils/format.js';
 import { clampApiListLimit, clampApiListOffset } from '../utils/pagination.js';
 
@@ -77,6 +77,3 @@ export const setUserActive = (userId, isActive) =>
         body: { is_active: isActive },
       });
 
-/** GET /users/audit-log?limit=100 (permiso audit.view, solo super_admin). */
-export const getAuditLog = (limit = 100) =>
-  PREVIEW_MODE ? Promise.resolve(PREVIEW_AUDIT_LOG.slice(0, Number(limit))) : request(`/users/audit-log?limit=${Number(limit)}`);

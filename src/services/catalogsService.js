@@ -22,14 +22,15 @@ import { normalizeCie10Query } from '../utils/cie10.js';
  * @property {boolean} is_active
  */
 
-/** Recorta y limita la búsqueda a los topes del contrato. */
+/** Normaliza espacios y aplica el tope de búsqueda UI. */
 export function normalizeCupsQuery(value) {
   return String(value ?? '').trim().slice(0, CUPS_QUERY_MAX_LENGTH);
 }
 
 /**
  * GET /catalogs/cups?q=…&dental_only=true&limit=20
- * `q` debe tener entre 2 y 100 caracteres; limit máximo 50.
+ * `q` debe tener al menos 2 caracteres; el frontend limita la búsqueda a 100.
+ * `limit` máximo 50.
  * Devuelve list[CupsOut].
  */
 export const searchCups = ({ q, dentalOnly = true, limit = CUPS_LIMIT_DEFAULT, signal } = {}) => {
@@ -56,7 +57,8 @@ export const getCups = (code) => request(`/catalogs/cups/${encodeURIComponent(St
 
 /**
  * GET /catalogs/cie10?q=…&dental_only=true&limit=20
- * `q` mínimo 2 caracteres (código K02/K02.1 o palabras como "caries").
+ * `q` mínimo 2 caracteres y máximo 100 en el frontend (código K02/K02.1 o
+ * palabras como "caries").
  * `dental_only` por defecto true (solo K00–K14); limit entre 1 y 50.
  * Devuelve list[Cie10Out].
  */

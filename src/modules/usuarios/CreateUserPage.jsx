@@ -9,6 +9,7 @@ import { usePermissions } from '../../hooks/usePermissions.js';
 import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { SLOW_SERVER_MESSAGE, useSlowLoading } from '../../hooks/useSlowLoading.js';
 import { createUser } from '../../services/usersService.js';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import { ApiError, getErrorMessage } from '../../utils/errors.js';
 import { roleLabel } from '../../utils/permissions.js';
 import { validateProfessionalRegistry } from '../../utils/ministryFields.js';
@@ -16,6 +17,7 @@ import { PREVIEW_MODE } from '../../config/preview.js';
 import {
   hasErrors,
   validateEmail,
+  validateDocument,
   validateFullName,
   validateRequired,
   validateRole,
@@ -53,7 +55,7 @@ export default function CreateUserPage() {
   const errors = {
     full_name: validateFullName(values.full_name),
     email: validateEmail(values.email),
-    document_number: validateRequired(values.document_number, 'El número de documento'),
+    document_number: validateDocument(values.document_number),
     phone_number: validateRequired(values.phone_number, 'El teléfono'),
     role: validateRole(values.role, assignableRoles),
     professional_registry: values.role === 'odontologo'
@@ -153,7 +155,7 @@ export default function CreateUserPage() {
             onBlur={blur('full_name')}
             error={showError('full_name')}
             autoComplete="off"
-            maxLength={150}
+            maxLength={FIELD_LIMITS.fullName.max}
             disabled={submitting}
           />
           <TextField
@@ -164,6 +166,7 @@ export default function CreateUserPage() {
             onBlur={blur('email')}
             error={showError('email')}
             autoComplete="off"
+            maxLength={FIELD_LIMITS.email.max}
             disabled={submitting}
           />
           <div className="form__row">
@@ -174,6 +177,8 @@ export default function CreateUserPage() {
               onBlur={blur('document_number')}
               error={showError('document_number')}
               autoComplete="off"
+              inputMode="numeric"
+              maxLength={FIELD_LIMITS.userDocumentNumber.max}
               disabled={submitting}
             />
             <TextField
@@ -183,6 +188,7 @@ export default function CreateUserPage() {
               onBlur={blur('phone_number')}
               error={showError('phone_number')}
               autoComplete="off"
+              maxLength={FIELD_LIMITS.phoneNumber.max}
               disabled={submitting}
             />
           </div>
@@ -214,7 +220,7 @@ export default function CreateUserPage() {
               onBlur={blur('professional_registry')}
               error={showError('professional_registry')}
               autoComplete="off"
-              maxLength={20}
+              maxLength={FIELD_LIMITS.professionalRegistry.max}
               disabled={submitting}
             />
           )}

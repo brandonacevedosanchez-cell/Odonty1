@@ -1,21 +1,44 @@
 // Validaciones del formulario según el contrato (sección 6). Las del backend son las que mandan.
 
 import { PATIENT_DOCUMENT_NUMBER_PATTERN, PATIENT_MINOR_AGE } from '../constants/apiValues.js';
+import { FIELD_LIMITS, isOverLimit, maxLengthFor } from '../constants/fieldLimits.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validateFullName(value) {
   const v = String(value ?? '').trim();
+  const { min, max } = FIELD_LIMITS.fullName;
   if (!v) return 'El nombre completo es obligatorio.';
-  if (v.length < 3) return 'El nombre debe tener al menos 3 caracteres.';
-  if (v.length > 150) return 'El nombre debe tener máximo 150 caracteres.';
+  if (v.length < min) return `El nombre debe tener al menos ${min} caracteres.`;
+  if (v.length > max) return `El nombre debe tener máximo ${max} caracteres.`;
   return '';
 }
 
-export function validateEmail(value) {
+/**
+ * Nombres y apellidos del paciente. Cada parte tiene su tope y el total no
+ * puede superar el máximo del nombre completo que guarda el backend.
+ */
+export function validateNameParts(firstName, lastName) {
+  const first = String(firstName ?? '').trim();
+  const last = String(lastName ?? '').trim();
+  if (first.length > FIELD_LIMITS.patientFirstName.max) {
+    return `El nombre debe tener máximo ${FIELD_LIMITS.patientFirstName.max} caracteres.`;
+  }
+  if (last.length > FIELD_LIMITS.patientLastName.max) {
+    return `El apellido debe tener máximo ${FIELD_LIMITS.patientLastName.max} caracteres.`;
+  }
+  const full = [first, last].filter(Boolean).join(' ');
+  if (full.length > FIELD_LIMITS.patientFullName.max) {
+    return `El nombre completo (nombre + apellido) debe tener máximo ${FIELD_LIMITS.patientFullName.max} caracteres.`;
+  }
+  return '';
+}
+
+export function validateEmail(value, fieldLimit = FIELD_LIMITS.email, initialValue = '') {
   const v = String(value ?? '').trim();
   if (!v) return 'El correo electrónico es obligatorio.';
-  if (v.length > 255) return 'El correo electrónico debe tener máximo 255 caracteres.';
+  const max = maxLengthFor(fieldLimit, initialValue);
+  if (v.length > max) return `El correo electrónico debe tener máximo ${max} caracteres.`;
   if (!EMAIL_RE.test(v)) return 'Ingresa un correo electrónico válido.';
   return '';
 }
@@ -23,8 +46,9 @@ export function validateEmail(value) {
 export function validateDocument(value) {
   const v = String(value ?? '').trim();
   if (!v) return 'El número de documento es obligatorio.';
-  if (!/^\d+$/.test(v)) return 'El documento solo puede contener números.';
-  if (v.length < 5 || v.length > 10) return 'El documento debe tener entre 5 y 10 dígitos.';
+  if (v.length > FIELD_LIMITS.userDocumentNumber.max) {
+    return `El documento debe tener máximo ${FIELD_LIMITS.userDocumentNumber.max} caracteres.`;
+  }
   return '';
 }
 
@@ -32,7 +56,10 @@ export function validateDocument(value) {
 export function validatePatientDocument(value) {
   const v = String(value ?? '').trim();
   if (!v) return 'El número de documento es obligatorio.';
-  if (!PATIENT_DOCUMENT_NUMBER_PATTERN.test(v)) return 'El documento debe tener entre 6 y 10 dígitos.';
+  const { min, max } = FIELD_LIMITS.patientDocumentNumber;
+  if (!PATIENT_DOCUMENT_NUMBER_PATTERN.test(v)) {
+    return `El documento debe tener entre ${min} y ${max} dígitos.`;
+  }
   return '';
 }
 
@@ -69,10 +96,53 @@ export function isMinor(birthDate, today = new Date()) {
   return age !== null && age < PATIENT_MINOR_AGE;
 }
 
-/** Texto opcional con máximo del contrato; devuelve error solo si se excede. */
-export function validateOptionalText(value, maxLength, label) {
+/**
+ * Texto opcional con máximo. Acepta un límite de `FIELD_LIMITS` o un número.
+ * Si se pasa `initialValue` y el valor guardado ya supera el tope `ui`, se
+ * respeta esa longitud para no bloquear la edición.
+ */
+export function validateOptionalText(value, limitOrMax, label, initialValue = '') {
   const v = String(value ?? '');
+  const maxLength = typeof limitOrMax === 'object' && limitOrMax !== null
+    ? maxLengthFor(limitOrMax, initialValue)
+    : Number(limitOrMax);
   if (v.length > maxLength) return `${label} debe tener máximo ${maxLength} caracteres.`;
+  return '';
+}
+
+/** Notas libres del paciente (máximo del contrato). */
+export function validatePatientNotes(value, initialValue = '') {
+  return validateOptionalText(value, FIELD_LIMITS.patientNotes, 'Las notas', initialValue);
+}
+
+/** Motivo de cancelación de una cita (5–500 del contrato). */
+export function validateCancellationReason(value) {
+  const v = String(value ?? '').trim();
+  const { min, max } = FIELD_LIMITS.cancellationReason;
+  if (v.length < min) return `El motivo de cancelación debe tener al menos ${min} caracteres.`;
+  if (v.length > max) return `El motivo de cancelación debe tener máximo ${max} caracteres.`;
+  return '';
+}
+
+/** Texto de la política de datos (100–20.000 del contrato). */
+export function validatePolicyText(value) {
+  const v = String(value ?? '').trim();
+  const { min, max } = FIELD_LIMITS.policyText;
+  if (v.length < min) return `El texto debe tener al menos ${min} caracteres.`;
+  if (v.length > max) return `El texto debe tener máximo ${max.toLocaleString('es-CO')} caracteres.`;
+  return '';
+}
+
+/** Buscadores de listados y topbar. */
+export function validateSearchQuery(value) {
+  return validateOptionalText(value, FIELD_LIMITS.searchQuery, 'La búsqueda');
+}
+
+/** `true` si un valor supera el tope efectivo; útil para topes `ui`. */
+export function validateFieldLimit(value, fieldLimit, label, initialValue = '') {
+  if (isOverLimit(value, fieldLimit, initialValue)) {
+    return `${label} debe tener máximo ${maxLengthFor(fieldLimit, initialValue)} caracteres.`;
+  }
   return '';
 }
 
@@ -93,6 +163,19 @@ export function validatePhone(value) {
   return '';
 }
 
+/** Teléfono de contacto de la cuenta: más flexible que el celular de 10 dígitos. */
+export function validateContactPhone(value) {
+  const v = String(value ?? '').trim();
+  if (!v) return '';
+  const min = 7;
+  const max = FIELD_LIMITS.phoneNumber.max;
+  if (v.length > max) return `El teléfono debe tener máximo ${max} caracteres.`;
+  if (!/^[+\d][\d\s()-]+$/.test(v) || v.replace(/\D/g, '').length < min) {
+    return `Ingresa un teléfono válido (entre ${min} y ${max} caracteres).`;
+  }
+  return '';
+}
+
 export function validateRole(value, allowedRoles) {
   if (!value) return 'Selecciona un rol.';
   if (!allowedRoles.includes(value)) return 'No puedes asignar ese rol.';
@@ -101,9 +184,10 @@ export function validateRole(value, allowedRoles) {
 
 export function validatePassword(value) {
   const v = String(value ?? '');
+  const { min, max } = FIELD_LIMITS.password;
   if (!v) return 'La contraseña es obligatoria.';
-  if (v.length < 8) return 'La contraseña debe tener al menos 8 caracteres.';
-  if (v.length > 128) return 'La contraseña debe tener máximo 128 caracteres.';
+  if (v.length < min) return `La contraseña debe tener al menos ${min} caracteres.`;
+  if (v.length > max) return `La contraseña debe tener máximo ${max} caracteres.`;
   if (!/[a-z]/.test(v)) return 'Debe incluir al menos una letra minúscula.';
   if (!/[A-Z]/.test(v)) return 'Debe incluir al menos una letra mayúscula.';
   if (!/\d/.test(v)) return 'Debe incluir al menos un número.';
@@ -114,8 +198,9 @@ export function validatePassword(value) {
 /** Reglas de la contraseña para mostrarlas como lista de requisitos. */
 export function passwordChecks(value) {
   const v = String(value ?? '');
+  const { min, max } = FIELD_LIMITS.password;
   return [
-    { id: 'len', label: 'Entre 8 y 128 caracteres', ok: v.length >= 8 && v.length <= 128 },
+    { id: 'len', label: `Entre ${min} y ${max} caracteres`, ok: v.length >= min && v.length <= max },
     { id: 'lower', label: 'Una letra minúscula', ok: /[a-z]/.test(v) },
     { id: 'upper', label: 'Una letra mayúscula', ok: /[A-Z]/.test(v) },
     { id: 'digit', label: 'Un número', ok: /\d/.test(v) },
@@ -125,8 +210,9 @@ export function passwordChecks(value) {
 
 export function validateOtp(value) {
   const v = String(value ?? '').trim();
+  const { max } = FIELD_LIMITS.otpCode;
   if (!v) return 'Ingresa el código de verificación.';
-  if (!/^\d{6}$/.test(v)) return 'El código debe tener exactamente 6 dígitos.';
+  if (!new RegExp(`^\\d{${max}}$`).test(v)) return `El código debe tener exactamente ${max} dígitos.`;
   return '';
 }
 
