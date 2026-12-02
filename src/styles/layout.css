@@ -1,6 +1,7 @@
 /* ---------- Estructura de la aplicación ---------- */
 .app-shell {
   min-height: 100dvh;
+  background: var(--app-bg);
 }
 
 .app-shell__main {
@@ -13,10 +14,10 @@
 .content {
   flex: 1;
   width: 100%;
-  max-width: 1280px;
+  max-width: var(--content-max-width);
   min-width: 0;
   margin: 0 auto;
-  padding: 20px 16px 40px;
+  padding: 24px 16px 44px;
 }
 
 /* ---------- Barra lateral (drawer por defecto) ---------- */
@@ -29,7 +30,7 @@
   flex-direction: column;
   background: var(--sidebar-bg);
   color: var(--sidebar-text);
-  overflow-y: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   transform: translateX(-100%);
   box-shadow: var(--shadow-lg);
@@ -45,14 +46,34 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex: none;
   min-height: var(--topbar-height);
-  padding: 0 16px;
+  padding: 10px 18px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar__brand {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sidebar__brand .logo {
+  font-size: 20px;
+}
+
+.sidebar__brand-subtitle {
+  padding-left: 46px;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--sidebar-text);
+  opacity: 0.72;
 }
 
 .sidebar__close {
   display: grid;
   place-items: center;
+  flex: none;
   width: 44px;
   height: 44px;
   padding: 0;
@@ -64,7 +85,7 @@
 
 .sidebar__close:hover {
   color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--sidebar-hover-bg);
 }
 
 .sidebar-overlay {
@@ -83,20 +104,25 @@
 }
 
 .nav {
-  padding: 12px 12px 24px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px 14px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .nav__section + .nav__section {
-  margin-top: 14px;
+  margin-top: 20px;
 }
 
 .nav__title {
-  padding: 8px 12px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  padding: 6px 14px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #8197c4;
+  color: var(--sidebar-text);
+  opacity: 0.62;
 }
 
 .nav__link {
@@ -104,9 +130,9 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 44px;
-  padding: 9px 12px;
-  border-radius: var(--radius-sm);
+  min-height: 42px;
+  padding: 10px 14px;
+  border-radius: 999px;
   font-size: 14px;
   font-weight: 500;
   color: var(--sidebar-text);
@@ -118,14 +144,85 @@
 
 a.nav__link:hover,
 .nav__button:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--sidebar-hover-bg);
   color: #fff;
 }
 
 .nav__link--active,
 a.nav__link--active:hover {
-  background: var(--blue-600);
   color: #fff;
+  background: var(--sidebar-active-bg);
+  font-weight: 600;
+}
+
+/* Tarjeta de usuario fija al pie de la barra lateral. */
+.sidebar__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  margin: 0 14px 16px;
+  padding: 10px;
+  background: var(--sidebar-card-bg);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius);
+}
+
+.sidebar-user__avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+}
+
+.sidebar-user__info {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.sidebar-user__name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.sidebar-user__role {
+  font-size: 11.5px;
+  color: var(--sidebar-text);
+  opacity: 0.78;
+}
+
+.sidebar-user__logout {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0;
+  color: var(--sidebar-text);
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-user__logout:hover {
+  color: #fff;
+  background: var(--sidebar-hover-bg);
 }
 
 /* ---------- Barra superior ---------- */
@@ -139,7 +236,7 @@ a.nav__link--active:hover {
   min-height: var(--topbar-height);
   padding: 0 16px;
   background: rgba(255, 255, 255, 0.92);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--card-border);
   backdrop-filter: blur(8px);
 }
 
@@ -153,7 +250,7 @@ a.nav__link--active:hover {
   color: var(--slate-700);
   background: none;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: 999px;
 }
 
 .topbar__menu:hover {
@@ -162,12 +259,106 @@ a.nav__link--active:hover {
 
 .topbar__title {
   min-width: 0;
-  margin-right: auto;
   overflow: hidden;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 17px;
+  font-weight: 650;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.topbar__search {
+  position: relative;
+  flex: 1 1 240px;
+  min-width: 140px;
+  max-width: 420px;
+  margin-left: 4px;
+  color: var(--slate-400);
+}
+
+.topbar__search .icon {
+  position: absolute;
+  top: 50%;
+  left: 13px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.topbar__search-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 14px 8px 38px;
+  font-size: 13.5px;
+  color: var(--text);
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  border-radius: 999px;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.topbar__search-input::placeholder {
+  color: var(--slate-500);
+}
+
+.topbar__search-input:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--blue-600);
+  box-shadow: 0 0 0 3px var(--blue-100);
+}
+
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  margin-left: auto;
+}
+
+.topbar__date {
+  font-size: 13.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.topbar__date-compact {
+  display: none;
+}
+
+.topbar__icon-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--slate-600);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.topbar__icon-button:hover {
+  color: var(--primary);
+  background: var(--slate-100);
+}
+
+.topbar__badge {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1;
+  color: #fff;
+  background: var(--danger);
+  border: 2px solid var(--surface);
+  border-radius: 999px;
 }
 
 /* ---------- Pantallas de acceso ---------- */
@@ -314,6 +505,50 @@ a.nav__link--active:hover {
 }
 
 /* ---------- Responsive ---------- */
+@media (max-width: 767px) {
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    padding: 8px 16px 10px;
+  }
+
+  .topbar__title {
+    margin-right: auto;
+  }
+
+  .topbar__search {
+    order: 3;
+    flex: 1 0 100%;
+    max-width: none;
+    margin-left: 0;
+  }
+
+  .topbar__search-input {
+    font-size: 16px;
+  }
+
+  .topbar__search-input::placeholder {
+    font-size: 14px;
+  }
+
+  .topbar__actions {
+    margin-left: 0;
+    gap: 4px;
+  }
+
+  .topbar__date-full {
+    display: none;
+  }
+
+  .topbar__date-compact {
+    display: inline;
+  }
+
+  .topbar__date {
+    font-size: 12.5px;
+  }
+}
+
 @media (min-width: 640px) {
   .auth__panel {
     padding: 40px 24px;
@@ -326,7 +561,7 @@ a.nav__link--active:hover {
 
 @media (min-width: 768px) {
   .content {
-    padding: 24px 24px 44px;
+    padding: 28px 24px 48px;
   }
 
   .topbar {
@@ -334,7 +569,7 @@ a.nav__link--active:hover {
   }
 
   .sidebar__header {
-    padding: 0 20px;
+    padding: 10px 20px;
   }
 
   .auth__card--wide {
@@ -370,7 +605,7 @@ a.nav__link--active:hover {
   }
 
   .content {
-    padding: 28px 32px 48px;
+    padding: 32px 32px 56px;
   }
 }
 
