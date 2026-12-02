@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { FieldError } from '../../components/FormField.jsx';
 import Icon from '../../components/Icon.jsx';
-import { CIE10_QUERY_MIN_LENGTH } from '../../constants/apiValues.js';
+import { CIE10_QUERY_MAX_LENGTH, CIE10_QUERY_MIN_LENGTH } from '../../constants/apiValues.js';
 import { getCie10, searchCie10 } from '../../services/catalogsService.js';
 import {
   cie10Label,
@@ -210,6 +210,7 @@ export default function Cie10Search({
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="off"
+          maxLength={CIE10_QUERY_MAX_LENGTH}
           aria-label="Diagnóstico CIE-10"
           aria-invalid={error ? 'true' : undefined}
           role="combobox"

@@ -10,6 +10,7 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
 import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { CLINICAL_TEXT_MIN_LENGTH } from '../../constants/apiValues.js';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import { appointmentStatusLabel, listAppointments } from '../../services/appointmentsService.js';
 import {
   createClinicalClarification,
@@ -51,6 +52,14 @@ const REQUIRED_FIELDS = [
   ['diagnostico', 'El diagnóstico'],
   ['tratamiento', 'El tratamiento'],
 ];
+
+const FIELD_LIMIT_BY_NAME = {
+  motivo_consulta: FIELD_LIMITS.clinicalChiefComplaint,
+  antecedentes: FIELD_LIMITS.clinicalText,
+  examen: FIELD_LIMITS.clinicalText,
+  diagnostico: FIELD_LIMITS.clinicalText,
+  tratamiento: FIELD_LIMITS.clinicalText,
+};
 
 function patientLabel(patient) {
   return [patient?.full_name, patient?.document_number ? `· ${patient.document_number}` : ''].filter(Boolean).join(' ');
@@ -162,6 +171,11 @@ export default function ClinicalHistoryPage() {
       setFieldErrors({ [missing[0]]: `${missing[1]} debe tener al menos ${CLINICAL_TEXT_MIN_LENGTH} caracteres.` });
       return;
     }
+    const overLimit = FIELDS.find(([field]) => String(values[field] ?? '').length > FIELD_LIMIT_BY_NAME[field].max);
+    if (overLimit) {
+      setFieldErrors({ [overLimit[0]]: `${overLimit[1]} debe tener máximo ${FIELD_LIMIT_BY_NAME[overLimit[0]].max} caracteres.` });
+      return;
+    }
     if (!isValidCie10Code(values.diagnosis_code)) {
       setFieldErrors({ diagnosis_code: 'Selecciona un diagnóstico CIE-10 válido del catálogo.' });
       return;
@@ -263,6 +277,7 @@ export default function ClinicalHistoryPage() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Nombre, correo o documento"
               aria-label="Buscar paciente para consultar la historia clínica"
+              maxLength={FIELD_LIMITS.searchQuery.max}
             />
           </label>
         </div>
@@ -400,7 +415,11 @@ export default function ClinicalHistoryPage() {
                       disabled={saving}
                       required={REQUIRED_FIELDS.some(([requiredField]) => requiredField === field)}
                       minLength={REQUIRED_FIELDS.some(([requiredField]) => requiredField === field) ? CLINICAL_TEXT_MIN_LENGTH : undefined}
+                      maxLength={FIELD_LIMIT_BY_NAME[field].max}
                     />
+                    <span className="field__hint">
+                      {String(values[field] ?? '').length} / {FIELD_LIMIT_BY_NAME[field].max} caracteres
+                    </span>
                     <FieldError error={fieldErrors[field]} />
                   </label>
                 ))}

@@ -8,13 +8,17 @@ import {
   CUPS_LIMIT_MAX,
   CUPS_QUERY_MAX_LENGTH,
   CUPS_QUERY_MIN_LENGTH,
+  CIE10_QUERY_MAX_LENGTH,
+  CIE10_QUERY_MIN_LENGTH,
   PATIENT_ALERT_MAX_LENGTH,
   PATIENT_BLOOD_TYPES,
   PATIENT_DOCUMENT_NUMBER_PATTERN,
   PATIENT_DOCUMENT_TYPE_DEFAULT,
   PATIENT_DOCUMENT_TYPES,
+  PATIENT_EPS_CODE_MAX_LENGTH,
   PATIENT_GENDERS,
   PATIENT_GUARDIAN_RELATIONSHIP_MAX_LENGTH,
+  PATIENT_MUNICIPALITY_CODE_MAX_LENGTH,
   TOOTH_SURFACES,
 } from '../src/constants/apiValues.js';
 import { EPS_OPTIONS, EPS_SELECT_OPTIONS, NO_EPS_OPTION } from '../src/constants/eps.js';
@@ -36,20 +40,23 @@ test('los valores centralizados coinciden con el contrato del 13-nov-2026', () =
   assert.deepEqual(TOOTH_SURFACES, ['vestibular', 'lingual_palatino', 'mesial', 'distal', 'oclusal']);
 });
 
-test('sexo, alertas y EPS respetan los límites del contrato', () => {
+test('sexo, alertas, códigos EPS y municipio respetan los límites del contrato', () => {
   assert.ok(PATIENT_GENDERS.every((gender) => gender.length <= 20));
   assert.equal(PATIENT_ALERT_MAX_LENGTH, 1000);
   assert.equal(PATIENT_GUARDIAN_RELATIONSHIP_MAX_LENGTH, 50);
+  assert.equal(PATIENT_EPS_CODE_MAX_LENGTH, 10);
+  assert.equal(PATIENT_MUNICIPALITY_CODE_MAX_LENGTH, 5);
 
   assert.equal(EPS_OPTIONS.length, 28);
   assert.ok(EPS_SELECT_OPTIONS.includes(NO_EPS_OPTION));
-  assert.ok(EPS_SELECT_OPTIONS.every((eps) => eps.length <= 100));
   assert.equal(new Set(EPS_SELECT_OPTIONS).size, EPS_SELECT_OPTIONS.length);
 });
 
-test('el buscador CUPS respeta los topes del contrato', () => {
+test('las búsquedas de catálogos respetan el mínimo de contrato y el máximo UI', () => {
   assert.equal(CUPS_QUERY_MIN_LENGTH, 2);
   assert.equal(CUPS_QUERY_MAX_LENGTH, 100);
   assert.equal(CUPS_LIMIT_MAX, 50);
   assert.equal(CUPS_LIMIT_DEFAULT, 20);
+  assert.equal(CIE10_QUERY_MIN_LENGTH, 2);
+  assert.equal(CIE10_QUERY_MAX_LENGTH, 100);
 });

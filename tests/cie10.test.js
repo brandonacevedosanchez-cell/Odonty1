@@ -13,6 +13,7 @@ test('normaliza códigos CIE-10 con o sin punto', () => {
   assert.equal(normalizeCie10Code(' K02.1 '), 'K021');
   assert.equal(normalizeCie10Code('k021'), 'K021');
   assert.equal(normalizeCie10Code('K02-1'), 'K021');
+  assert.equal(normalizeCie10Code('K02?1'), 'K02?1');
   assert.equal(normalizeCie10Code(null), '');
 });
 
@@ -22,11 +23,12 @@ test('valida el formato de una letra y tres dígitos', () => {
   assert.equal(isValidCie10Code('k02.1'), true);
   assert.equal(isValidCie10Code('K02'), false);
   assert.equal(isValidCie10Code('021'), false);
+  assert.equal(isValidCie10Code('K02?1'), false);
   assert.equal(isValidCie10Code('K0211'), false);
   assert.equal(isValidCie10Code(''), false);
 });
 
-test('la búsqueda exige dos caracteres y se recorta a 100', () => {
+test('la búsqueda exige dos caracteres y limita el texto a 100 caracteres', () => {
   assert.equal(isCie10QueryReady('a'), false);
   assert.equal(isCie10QueryReady(' k0 '), true);
   assert.equal(normalizeCie10Query('  caries  '), 'caries');

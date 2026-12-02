@@ -1,6 +1,8 @@
 // Reglas del formulario del odontograma.
 // `cups_code` solo aplica cuando se registra un procedimiento (`procedure_code`).
 
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
+
 export const EMPTY_ODONTOGRAM_FORM = Object.freeze({
   appointment_id: '',
   condition_code: '',
@@ -83,7 +85,9 @@ export function validateOdontogramCups(values) {
   if (!text(values?.procedure_code)) return '';
   const cupsCode = text(values?.cups_code);
   if (!cupsCode) return 'Selecciona el código CUPS vigente del procedimiento.';
-  if (cupsCode.length > 6) return 'El código CUPS debe tener máximo 6 caracteres.';
+  if (cupsCode.length > FIELD_LIMITS.cupsCode.max) {
+    return `El código CUPS debe tener máximo ${FIELD_LIMITS.cupsCode.max} caracteres.`;
+  }
   return '';
 }
 

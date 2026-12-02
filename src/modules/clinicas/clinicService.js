@@ -28,6 +28,13 @@ export const updateMyClinic = (payload) =>
     ),
   });
 
+/** POST /clinics/me/logo (clinic.settings). multipart con el campo logo. */
+export const uploadMyClinicLogo = (file) => {
+  const formData = new FormData();
+  formData.append('logo', file);
+  return request('/clinics/me/logo', { method: 'POST', body: formData });
+};
+
 /** @returns {Promise<ClinicOut[]>} */
 export const listPendingClinics = () => request('/clinics/pending');
 

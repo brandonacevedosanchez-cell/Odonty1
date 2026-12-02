@@ -8,12 +8,11 @@ export function normalizeCie10Query(value) {
   return String(value ?? '').trim().slice(0, CIE10_QUERY_MAX_LENGTH);
 }
 
-/** Deja solo letras y dígitos en mayúscula: " k02.1 " → "K021". */
+/** Normaliza códigos CIE-10 con o sin separador sin aceptar caracteres extra. */
 export function normalizeCie10Code(value) {
-  return String(value ?? '')
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '');
+  const code = String(value ?? '').trim().toUpperCase();
+  const dottedCode = /^([A-Z]\d{2})[.-](\d)$/.exec(code);
+  return dottedCode ? `${dottedCode[1]}${dottedCode[2]}` : code;
 }
 
 /** Código CIE-10 válido: una letra y tres dígitos (con o sin punto en el origen). */

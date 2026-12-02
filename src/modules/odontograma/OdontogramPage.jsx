@@ -20,6 +20,7 @@ import {
 import { listPatients } from '../../services/patientsService.js';
 import { evaluateRegistrationWindow } from '../../utils/appointmentWindow.js';
 import { getErrorMessage, getFieldErrors, getFormErrorMessage } from '../../utils/errors.js';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import { formatDateTime } from '../../utils/format.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 import PatientAlertsBanner from '../pacientes/PatientAlertsBanner.jsx';
@@ -201,6 +202,10 @@ export default function OdontogramPage() {
       setFieldErrors({ cups_code: cupsError });
       return;
     }
+    if (String(values.notes ?? '').length > FIELD_LIMITS.odontogramNotes.max) {
+      setFieldErrors({ notes: `Las notas deben tener máximo ${FIELD_LIMITS.odontogramNotes.max} caracteres.` });
+      return;
+    }
     setSaving(true);
     try {
       // `surface` es nullable en el contrato: diente completo se envía sin superficie.
@@ -291,6 +296,7 @@ export default function OdontogramPage() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Nombre, correo o documento"
               aria-label="Buscar paciente para el odontograma"
+              maxLength={FIELD_LIMITS.searchQuery.max}
             />
           </label>
         </div>
@@ -313,8 +319,10 @@ export default function OdontogramPage() {
                   aria-pressed={selectedPatient?.id === patient.id}
                 >
                   <span className="result-item__main">
-                    <strong>{patient.full_name}</strong>
-                    <span className="module-muted">{patient.document_number || patient.email || 'Sin documento'}</span>
+                    <strong title={patient.full_name}>{patient.full_name}</strong>
+                    <span className="module-muted" title={patient.document_number || patient.email || 'Sin documento'}>
+                      {patient.document_number || patient.email || 'Sin documento'}
+                    </span>
                   </span>
                   <Icon name="arrow-right" size={16} />
                 </button>
@@ -640,7 +648,7 @@ export default function OdontogramPage() {
                           )}
                           <label className="field">
                             <span className="field__label">Notas</span>
-                            <textarea className="input module-textarea" value={values.notes} onChange={(event) => { setValues((v) => ({ ...v, notes: event.target.value })); setFieldErrors((current) => ({ ...current, notes: '' })); }} disabled={saving} maxLength={500} />
+                            <textarea className="input module-textarea" value={values.notes} onChange={(event) => { setValues((v) => ({ ...v, notes: event.target.value })); setFieldErrors((current) => ({ ...current, notes: '' })); }} disabled={saving} maxLength={FIELD_LIMITS.odontogramNotes.max} />
                             <FieldError error={fieldErrors.notes} />
                           </label>
                           <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly || Boolean(registrationWindow && !registrationWindow.allowed)}>

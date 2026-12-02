@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FieldError } from '../../components/FormField.jsx';
 import Icon from '../../components/Icon.jsx';
-import { CUPS_QUERY_MIN_LENGTH } from '../../constants/apiValues.js';
+import { CUPS_QUERY_MAX_LENGTH, CUPS_QUERY_MIN_LENGTH } from '../../constants/apiValues.js';
 import { getCups, searchCups } from '../../services/catalogsService.js';
 import { getErrorMessage } from '../../utils/errors.js';
 
@@ -141,6 +141,7 @@ export default function CupsSearch({
             setOpen(true);
             setQuery('');
           }}
+          maxLength={CUPS_QUERY_MAX_LENGTH}
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="off"

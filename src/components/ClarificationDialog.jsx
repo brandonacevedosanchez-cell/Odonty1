@@ -78,7 +78,7 @@ export default function ClarificationDialog({
           id={counterId}
           className={`field__hint clarification-dialog__counter ${tooShort ? 'clarification-dialog__counter--error' : ''}`.trim()}
         >
-          {trimmed.length}/{CLARIFICATION_TEXT_MAX_LENGTH} caracteres · mínimo {CLARIFICATION_TEXT_MIN_LENGTH}
+          {text.length}/{CLARIFICATION_TEXT_MAX_LENGTH} caracteres · mínimo {CLARIFICATION_TEXT_MIN_LENGTH}
         </span>
       </label>
     </ConfirmDialog>
