@@ -74,7 +74,10 @@ async function send(path, { method = 'GET', body, token, withMeta = false, respo
   const meta = { data: null, total: Number.isFinite(total) ? total : null };
 
   if (response.status === 204) return withMeta ? meta : null;
-  if (response.ok && responseType === 'blob') return response.blob();
+  if (response.ok && responseType === 'blob') {
+    const blob = await response.blob();
+    return withMeta ? { ...meta, data: blob, headers: response.headers } : blob;
+  }
 
   let data = null;
   try {
@@ -201,6 +204,11 @@ export function request(path, options = {}) {
 /** Petición autenticada que devuelve el cuerpo binario como Blob. */
 export function requestBlob(path, options = {}) {
   return requestWithSession(path, { ...options, responseType: 'blob' }, false);
+}
+
+/** Petición binaria autenticada que expone cabeceras como Content-Disposition. */
+export function requestBlobWithMeta(path, options = {}) {
+  return requestWithSession(path, { ...options, responseType: 'blob' }, true);
 }
 
 /**

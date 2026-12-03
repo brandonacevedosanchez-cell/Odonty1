@@ -20,6 +20,7 @@ import {
   updatePatient,
 } from '../../services/patientsService.js';
 import { downloadClinicalHistoryPdf } from '../../services/clinicalHistoryService.js';
+import PatientInvoicesSection from '../facturacion/PatientInvoicesSection.jsx';
 import { ApiError, getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
 import { readPatientsQuery } from '../../utils/patientsSearch.js';
@@ -857,6 +858,7 @@ export default function PatientsPage() {
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSelected(null)}>Cerrar ficha</button>
             </div>
           </div>
+          {can(PERMISSIONS.BILLING_VIEW) && <PatientInvoicesSection patientId={selected.id} />}
           {detailLoading && <LoadingState message="Cargando detalle del paciente…" showSlowNotice={false} />}
           {editError && <Alert type="error">{editError}</Alert>}
           {pdfError && <Alert type="error">{pdfError}</Alert>}

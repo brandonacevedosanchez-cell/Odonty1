@@ -2,7 +2,7 @@
 //
 // `source` indica de dónde sale el tope:
 //   - backend:  lo impone el backend local (modelos/Pydantic).
-//   - contrato: lo documenta el contrato de la API (PDF del 13/19-nov-2026).
+//   - contrato: lo documenta el contrato vigente de la API (PDF, 3-dic-2026).
 //   - ui:       no es una regla del backend; solo evita datos innecesarios o
 //               textos que rompan el diseño.
 //
@@ -85,7 +85,20 @@ export const FIELD_LIMITS = Object.freeze({
 
   // ---------- Facturación y política de datos ----------
   invoicePrefix: limit(10, 'contrato'),
-  invoiceFooter: limit(500, 'ui'),
+  invoiceFooter: limit(1000, 'contrato'),
+  invoiceSearch: limit(50, 'contrato'),
+  invoiceItems: limit(50, 'contrato', { min: 1 }),
+  invoiceItemDescription: limit(300, 'contrato', { min: 3 }),
+  invoiceItemQuantity: limit(1000, 'contrato', { min: 1 }),
+  invoiceUnitPrice: limit(null, 'contrato', { min: 0 }),
+  invoiceNotes: limit(1000, 'contrato'),
+  invoiceVoidReason: limit(500, 'contrato', { min: 5 }),
+  paymentReference: limit(100, 'contrato'),
+  paymentNotes: limit(500, 'contrato'),
+  expenseDescription: limit(300, 'contrato', { min: 3 }),
+  expenseSupplier: limit(150, 'contrato'),
+  expenseSupplierInvoice: limit(60, 'contrato'),
+  expenseVoidReason: limit(500, 'contrato', { min: 5 }),
   policyVersion: limit(20, 'contrato'),
   policyText: limit(20000, 'contrato', { min: 100 }),
 

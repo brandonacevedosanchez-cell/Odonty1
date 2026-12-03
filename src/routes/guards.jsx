@@ -71,3 +71,10 @@ export function RequirePermission({ permission, strict = false }) {
   if (!(strict ? getPermissions(user).includes(permission) : can(user, permission))) return <ForbiddenPage />;
   return <Outlet />;
 }
+
+/** Rutas compartidas por más de un permiso; sin ninguno no se consulta ningún endpoint. */
+export function RequireAnyPermission({ permissions = [] }) {
+  const { user } = useAuth();
+  if (!permissions.some((permission) => getPermissions(user).includes(permission))) return <ForbiddenPage />;
+  return <Outlet />;
+}

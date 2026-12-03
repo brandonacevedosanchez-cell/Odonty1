@@ -6,7 +6,7 @@ export const CLINICAL_MODULES = [
   { id: 'citas', label: 'Citas y agenda', path: '/citas', icon: 'calendar', description: 'Agenda de citas de la clínica.', permission: PERMISSIONS.APPOINTMENTS_VIEW },
   { id: 'historia', label: 'Historia clínica', path: '/historia-clinica', icon: 'file-text', description: 'Consulta de antecedentes y evolución clínica.', permission: PERMISSIONS.CLINICAL_HISTORY_VIEW },
   { id: 'odontograma', label: 'Odontograma', path: '/odontograma', icon: 'tooth', description: 'Consulta visual de piezas dentales.', permission: PERMISSIONS.ODONTOGRAM_VIEW },
-  { id: 'facturacion', label: 'Facturación y pagos', path: '/facturacion', icon: 'credit-card', description: 'Consulta de facturas y pagos.', permission: PERMISSIONS.BILLING_VIEW },
+  { id: 'facturacion', label: 'Facturación y pagos', path: '/facturacion', icon: 'credit-card', description: 'Consulta de facturas y pagos.', permissions: [PERMISSIONS.BILLING_VIEW, PERMISSIONS.EXPENSES_MANAGE, PERMISSIONS.REPORTS_VIEW] },
   { id: 'notificaciones', label: 'Notificaciones', path: '/notificaciones', icon: 'bell', description: 'Centro de notificaciones del sistema.', permission: PERMISSIONS.NOTIFICATIONS_VIEW },
 ];
 
@@ -28,6 +28,12 @@ export const NAV_SECTIONS = [
     ],
   },
 ];
+
+export function moduleHasPermission(module, permissions = []) {
+  return module.permissions
+    ? module.permissions.some((permission) => permissions.includes(permission))
+    : permissions.includes(module.permission);
+}
 
 const TITLES = [
   ['/usuarios/nuevo', 'Crear trabajador'],

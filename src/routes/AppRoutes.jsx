@@ -20,7 +20,7 @@ import MfaPage from '../pages/MfaPage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
 import SettingsPage from '../pages/SettingsPage.jsx';
 import { PERMISSIONS } from '../utils/permissions.js';
-import { GuestRoute, ProtectedRoute, RequirePermission } from './guards.jsx';
+import { GuestRoute, ProtectedRoute, RequireAnyPermission, RequirePermission } from './guards.jsx';
 import { CLINICAL_MODULES } from './navigation.js';
 
 const CLINICAL_PAGES = {
@@ -65,8 +65,13 @@ export default function AppRoutes() {
 
           {CLINICAL_MODULES.map((module) => {
             const Page = CLINICAL_PAGES[module.id];
+            const PermissionGuard = module.permissions ? (
+              <RequireAnyPermission permissions={module.permissions} />
+            ) : (
+              <RequirePermission permission={module.permission} strict />
+            );
             return (
-              <Route key={module.id} element={<RequirePermission permission={module.permission} strict />}>
+              <Route key={module.id} element={PermissionGuard}>
                 <Route path={module.path.slice(1)} element={<Page />} />
               </Route>
             );
