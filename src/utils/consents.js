@@ -7,6 +7,23 @@ export const CONSENT_METHODS = Object.freeze([
   { value: 'verbal', label: 'Lo autorizó de palabra' },
 ]);
 
+export const CONSENT_ACCEPTANCE_ERROR = 'Debes confirmar la aceptación';
+
+export function consentConfirmationReducer(confirmed, action) {
+  if (action.type === 'reset') return false;
+  if (action.type === 'set') return Boolean(action.confirmed);
+  return confirmed;
+}
+
+export function getConfirmedConsentAction(confirmed, action) {
+  return confirmed ? action : null;
+}
+
+export function consentConfirmationText(patient, policy) {
+  const acceptor = patient?.is_minor ? 'su acudiente' : 'el paciente';
+  return `Confirmo que se le mostró la política de tratamiento de datos (versión ${policy?.version ?? '—'}) y que ${acceptor} la aceptó.`;
+}
+
 const CONSENT_METHOD_LABELS = Object.freeze(
   Object.fromEntries(CONSENT_METHODS.map(({ value, label }) => [value, label])),
 );

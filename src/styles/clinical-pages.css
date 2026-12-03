@@ -1215,6 +1215,41 @@
   gap: 8px;
 }
 
+.consent-confirmation-field {
+  min-width: 0;
+}
+
+.consent-confirmation {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--slate-700);
+  cursor: pointer;
+  line-height: 1.45;
+}
+
+.consent-confirmation input {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--blue-600);
+}
+
+.consent-confirmation input:focus-visible {
+  outline: 3px solid var(--blue-200);
+  outline-offset: 2px;
+}
+
+.consent-confirmation span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 720px) {
   .consent-card > .module-section-heading {
     align-items: flex-start;

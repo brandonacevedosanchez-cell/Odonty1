@@ -2,7 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildCreateConsentBody,
+  CONSENT_ACCEPTANCE_ERROR,
   consentStatusView,
+  consentConfirmationReducer,
+  consentConfirmationText,
+  getConfirmedConsentAction,
   mapPendingConsentReason,
   requestIfAllowed,
   validateConsentDraft,
@@ -24,6 +28,39 @@ test('consent status presentation covers red, yellow, and green states', () => {
     needs_update: false,
     consent: { method: 'verbal', accepted_at: '2026-12-01T15:00:00Z' },
   }).kind, 'valid');
+});
+
+test('consent confirmation prevents submission until explicitly checked', async () => {
+  let submissions = 0;
+  const submit = async () => {
+    submissions += 1;
+  };
+
+  assert.equal(getConfirmedConsentAction(false, submit), null);
+  assert.equal(submissions, 0);
+  assert.equal(CONSENT_ACCEPTANCE_ERROR, 'Debes confirmar la aceptación');
+
+  const confirmedAction = getConfirmedConsentAction(true, submit);
+  assert.equal(typeof confirmedAction, 'function');
+  await confirmedAction();
+  assert.equal(submissions, 1);
+});
+
+test('consent confirmation resets when the registration modal is reopened', () => {
+  const accepted = consentConfirmationReducer(false, { type: 'set', confirmed: true });
+  assert.equal(accepted, true);
+  assert.equal(consentConfirmationReducer(accepted, { type: 'reset' }), false);
+});
+
+test('consent confirmation text identifies the patient or minor patient guardian', () => {
+  assert.equal(
+    consentConfirmationText({ is_minor: false }, { version: '2.1' }),
+    'Confirmo que se le mostró la política de tratamiento de datos (versión 2.1) y que el paciente la aceptó.',
+  );
+  assert.equal(
+    consentConfirmationText({ is_minor: true }, { version: '2.1' }),
+    'Confirmo que se le mostró la política de tratamiento de datos (versión 2.1) y que su acudiente la aceptó.',
+  );
 });
 
 test('adult consents omit signer fields while minors require valid guardian data', () => {

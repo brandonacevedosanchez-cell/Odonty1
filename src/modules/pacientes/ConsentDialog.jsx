@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Alert, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import { FieldError } from '../../components/FormField.jsx';
 import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
@@ -12,7 +12,11 @@ import {
 } from '../../services/consentsService.js';
 import {
   buildCreateConsentBody,
+  CONSENT_ACCEPTANCE_ERROR,
   CONSENT_METHODS,
+  consentConfirmationReducer,
+  consentConfirmationText,
+  getConfirmedConsentAction,
   requestIfAllowed,
   validateConsentDraft,
   validateRevokeReason,
@@ -44,9 +48,11 @@ export default function ConsentDialog({
   const canView = can(PERMISSIONS.PATIENTS_VIEW);
   const subscriptionReadOnly = useSubscriptionReadOnly();
   const [values, setValues] = useState(EMPTY_VALUES);
+  const [confirmationAccepted, dispatchConfirmation] = useReducer(consentConfirmationReducer, false);
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [confirmationError, setConfirmationError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const modalRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -76,9 +82,11 @@ export default function ConsentDialog({
       signer_document: patient?.guardian_document_number ?? '',
       signer_relationship: patient?.guardian_relationship ?? '',
     });
+    dispatchConfirmation({ type: 'reset' });
     setTouched(false);
     setSaving(false);
     setError('');
+    setConfirmationError('');
     setFieldErrors({});
   }, [
     open,
@@ -119,13 +127,25 @@ export default function ConsentDialog({
     if (saving || blocked) return;
     setTouched(true);
     setError('');
+    setConfirmationError('');
     setFieldErrors({});
+
+    if (mode === 'register' && (policyQuery.loading || policyQuery.error || !policy)) return;
+    const createConsentAction = mode === 'register'
+      ? getConfirmedConsentAction(
+          confirmationAccepted,
+          () => createConsent(buildCreateConsentBody(patient, values)),
+        )
+      : null;
+    if (mode === 'register' && !createConsentAction) {
+      setConfirmationError(CONSENT_ACCEPTANCE_ERROR);
+      return;
+    }
 
     const validationErrors = mode === 'register'
       ? validateConsentDraft(patient, values)
       : { reason: validateRevokeReason(values.reason) };
     if (Object.values(validationErrors).some(Boolean)) return;
-    if (mode === 'register' && (policyQuery.loading || policyQuery.error || !policy)) return;
     if (mode === 'revoke' && patient.consent?.id == null) {
       setError('No se encontró el identificador de la autorización vigente.');
       return;
@@ -134,7 +154,7 @@ export default function ConsentDialog({
     setSaving(true);
     try {
       if (mode === 'register') {
-        await createConsent(buildCreateConsentBody(patient, values));
+        await createConsentAction();
       } else {
         await revokeConsent(patient.consent?.id, values.reason);
       }
@@ -204,6 +224,37 @@ export default function ConsentDialog({
                   <div className="policy-current__text consent-policy__text">{policy.text}</div>
                 </section>
               )}
+
+              <div className="consent-confirmation-field">
+                <label className="consent-confirmation">
+                  <input
+                    type="checkbox"
+                    checked={confirmationAccepted}
+                    onChange={(event) => {
+                      dispatchConfirmation({ type: 'set', confirmed: event.target.checked });
+                      setConfirmationError('');
+                    }}
+                    disabled={
+                      saving
+                      || !canManage
+                      || subscriptionReadOnly
+                      || policyQuery.loading
+                      || Boolean(policyQuery.error)
+                      || !policy
+                    }
+                    aria-invalid={Boolean(confirmationError)}
+                    aria-describedby={confirmationError ? 'consent-confirmation-error' : undefined}
+                  />
+                  <span>
+                    {consentConfirmationText(patient, policy)}
+                  </span>
+                </label>
+                {confirmationError && (
+                  <p className="field__error" id="consent-confirmation-error" role="alert">
+                    {confirmationError}
+                  </p>
+                )}
+              </div>
 
               <label className="field">
                 <span className="field__label">Método de autorización</span>
@@ -328,6 +379,7 @@ export default function ConsentDialog({
                 saving
                 || blocked
                 || (mode === 'register' && (policyQuery.loading || policyQuery.error || !policy))
+                || (mode === 'register' && !confirmationAccepted)
                 || Object.values(mode === 'register' ? errors : { reason: validateRevokeReason(values.reason) }).some(Boolean)
               }
             >
