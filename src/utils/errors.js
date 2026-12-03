@@ -129,6 +129,14 @@ export function getErrorMessage(error) {
   return 'Ocurrió un error inesperado. Inténtalo de nuevo.';
 }
 
+/** Conserva literalmente el detail textual de los errores 400 del backend. */
+export function getFormErrorMessage(error) {
+  if (error instanceof ApiError && error.status === 400 && typeof error.detail === 'string') {
+    return error.detail;
+  }
+  return getErrorMessage(error);
+}
+
 export function getFieldErrors(error) {
   return error instanceof ApiError ? error.fieldErrors : {};
 }

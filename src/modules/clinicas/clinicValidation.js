@@ -1,4 +1,5 @@
-import { validateEmail, validatePassword } from '../../utils/validators.js';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
+import { validateEmail, validateFullName, validatePassword } from '../../utils/validators.js';
 
 export const CLINIC_FILE_MAX_SIZE = 5 * 1024 * 1024;
 export const CLINIC_FILE_ACCEPT = 'application/pdf,.pdf';
@@ -31,34 +32,53 @@ export function validateClinicFile(file, label) {
 }
 
 export function validateClinicRegistration(values, files) {
+  const clinicName = String(values.clinic_name ?? '').trim();
+  const nit = String(values.nit ?? '').trim();
+  const documentNumber = String(values.document_number ?? '').trim();
+  const phoneNumber = String(values.phone_number ?? '').trim();
+  const { clinicName: nameLimit, clinicNit, clinicAdminDocumentNumber, clinicAdminPhoneNumber } = FIELD_LIMITS;
+
   return {
-    clinic_name: !values.clinic_name.trim()
+    clinic_name: !clinicName
       ? 'El nombre de la clínica es obligatorio.'
-      : values.clinic_name.trim().length < 3
-        ? 'El nombre de la clínica debe tener al menos 3 caracteres.'
-        : '',
-    nit: !values.nit
+      : clinicName.length < nameLimit.min
+        ? `El nombre de la clínica debe tener al menos ${nameLimit.min} caracteres.`
+        : clinicName.length > nameLimit.max
+          ? `El nombre de la clínica debe tener máximo ${nameLimit.max} caracteres.`
+          : '',
+    nit: !nit
       ? 'El NIT es obligatorio.'
-      : /^\d+$/.test(values.nit)
-        ? ''
-        : 'El NIT solo puede contener números.',
+      : !/^\d+$/.test(nit)
+        ? 'El NIT solo puede contener números.'
+        : nit.length > clinicNit.max
+          ? `El NIT debe tener máximo ${clinicNit.max} dígitos.`
+          : '',
     nit_dv: !values.nit_dv
       ? 'El dígito de verificación es obligatorio.'
-      : /^\d$/.test(values.nit_dv)
+      : new RegExp(`^\\d{${FIELD_LIMITS.clinicNitDv.max}}$`).test(values.nit_dv)
         ? ''
-        : 'El dígito de verificación debe ser un solo número.',
+        : `El dígito de verificación debe ser un número de ${FIELD_LIMITS.clinicNitDv.max} dígito.`,
     email: validateEmail(values.email),
-    document_number: !values.document_number
+    document_number: !documentNumber
       ? 'El número de documento es obligatorio.'
-      : /^\d{6,10}$/.test(values.document_number)
-        ? ''
-        : 'El documento debe tener entre 6 y 10 dígitos.',
-    full_name: !values.full_name.trim() ? 'El nombre completo es obligatorio.' : '',
-    phone_number: !values.phone_number
+      : !/^\d+$/.test(documentNumber)
+        ? 'El documento solo puede contener números.'
+        : documentNumber.length < clinicAdminDocumentNumber.min
+          || documentNumber.length > clinicAdminDocumentNumber.validationMax
+          ? `El documento debe tener entre ${clinicAdminDocumentNumber.min} y ${clinicAdminDocumentNumber.validationMax} dígitos.`
+          : documentNumber.length > clinicAdminDocumentNumber.max
+            ? `El documento debe tener máximo ${clinicAdminDocumentNumber.max} caracteres.`
+            : '',
+    full_name: validateFullName(values.full_name),
+    phone_number: !phoneNumber
       ? 'El teléfono es obligatorio.'
-      : /^\d{10}$/.test(values.phone_number)
-        ? ''
-        : 'El teléfono debe tener exactamente 10 dígitos.',
+      : !/^\d+$/.test(phoneNumber)
+        ? 'El teléfono solo puede contener números.'
+        : phoneNumber.length !== clinicAdminPhoneNumber.validationExact
+          ? `El teléfono debe tener exactamente ${clinicAdminPhoneNumber.validationExact} dígitos.`
+          : phoneNumber.length > clinicAdminPhoneNumber.max
+            ? `El teléfono debe tener máximo ${clinicAdminPhoneNumber.max} caracteres.`
+            : '',
     password: validatePassword(values.password),
     cedula_file: validateClinicFile(files.cedula_file, 'la cédula'),
     rut_file: validateClinicFile(files.rut_file, 'el RUT'),

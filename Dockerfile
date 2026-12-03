@@ -8,7 +8,9 @@ RUN npm ci
 COPY . .
 
 # VITE_API_URL se incrusta en el bundle durante la compilación.
-ARG VITE_API_URL=https://odontyoriginal-1.onrender.com
+# Es obligatoria: no hay URL por defecto para no fijar un backend en la imagen.
+ARG VITE_API_URL
+RUN test -n "$VITE_API_URL" || (echo "ERROR: define VITE_API_URL con la URL base del backend." >&2; exit 1)
 ENV VITE_API_URL=$VITE_API_URL
 
 RUN npm run build

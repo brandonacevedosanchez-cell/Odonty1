@@ -25,6 +25,16 @@ import { clampApiListLimit, clampApiListOffset } from '../utils/pagination.js';
  * @property {string|null} cups_code
  * @property {string|null} cups_name
  * @property {string|null} notes
+ * @property {Array<OdontogramClarificationOut>} clarifications
+ * @property {string} created_at
+ * @property {number|null} created_by
+ * @property {string|null} created_by_name
+ */
+
+/**
+ * @typedef {Object} OdontogramClarificationOut
+ * @property {number} id
+ * @property {string} text
  * @property {string} created_at
  * @property {number|null} created_by
  * @property {string|null} created_by_name
@@ -78,3 +88,13 @@ export const createOdontogramEntry = (payload) => {
     },
   });
 };
+
+/**
+ * POST /odontogram/entries/{entry_id}/clarifications (permiso odontogram.create).
+ * Body { text } de 10 a 2000 caracteres. Devuelve 201 con el OdontogramEntryOut actualizado.
+ */
+export const createOdontogramClarification = (entryId, text) =>
+  request(`/odontogram/entries/${encodeURIComponent(entryId)}/clarifications`, {
+    method: 'POST',
+    body: { text: String(text ?? '').trim() },
+  });

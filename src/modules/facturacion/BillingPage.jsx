@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { EmptyState } from '../../components/Feedback.jsx';
+import { Alert, EmptyState } from '../../components/Feedback.jsx';
 import Icon from '../../components/Icon.jsx';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import PageHeader from '../../components/PageHeader.jsx';
-import ModuleApiNotice from '../comun/ModuleApiNotice.jsx';
 
 export default function BillingPage() {
   const [query, setQuery] = useState('');
@@ -13,9 +13,11 @@ export default function BillingPage() {
         title="Facturación y pagos"
         description="Consulta facturas, pagos y saldos asociados a los pacientes."
       />
-      <ModuleApiNotice moduleName="Facturación y pagos">
-        No hay endpoints financieros documentados. No se calculan ingresos ni saldos, no se registran pagos y no se integra facturación electrónica.
-      </ModuleApiNotice>
+      <Alert type="info">
+        <strong>Pantalla aún no integrada:</strong> la API financiera ya está documentada en el contrato
+        (facturas, pagos, gastos y reportes), pero esta vista todavía no consume esos endpoints.
+        La configuración de facturación sí está disponible en Configuración → Facturación.
+      </Alert>
 
       <section className="panel section">
         <div className="module-toolbar">
@@ -29,6 +31,7 @@ export default function BillingPage() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Buscar por factura o paciente"
               aria-label="Buscar facturas"
+              maxLength={FIELD_LIMITS.searchQuery.max}
             />
           </label>
         </div>

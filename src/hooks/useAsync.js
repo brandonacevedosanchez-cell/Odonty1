@@ -10,6 +10,7 @@ export function useAsync(fn, { enabled = true, deps = [] } = {}) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState('');
+  const [errorObject, setErrorObject] = useState(null);
   const fnRef = useRef(fn);
   fnRef.current = fn;
   const requestId = useRef(0);
@@ -25,10 +26,14 @@ export function useAsync(fn, { enabled = true, deps = [] } = {}) {
       if (current === requestId.current) {
         setData(result);
         setError('');
+        setErrorObject(null);
       }
     } catch (err) {
       // En una actualización silenciosa se conservan los datos ya mostrados.
-      if (current === requestId.current && !silent) setError(getErrorMessage(err));
+      if (current === requestId.current && !silent) {
+        setError(getErrorMessage(err));
+        setErrorObject(err);
+      }
     } finally {
       if (current === requestId.current && !silent) setLoading(false);
     }
@@ -43,5 +48,5 @@ export function useAsync(fn, { enabled = true, deps = [] } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, reload, ...deps]);
 
-  return { data, setData, loading, error, reload };
+  return { data, setData, loading, error, errorObject, reload };
 }

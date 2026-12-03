@@ -33,6 +33,7 @@
 
   /* Semánticos */
   --bg: var(--slate-50);
+  --app-bg: var(--slate-100);
   --surface: #ffffff;
   --border: var(--slate-200);
   --text: var(--slate-900);
@@ -41,15 +42,22 @@
   --primary-hover: var(--blue-800);
   --sidebar-bg: #11265a;
   --sidebar-text: #c7d2ea;
+  --sidebar-active-bg: rgba(191, 219, 254, 0.18);
+  --sidebar-hover-bg: rgba(255, 255, 255, 0.06);
+  --sidebar-card-bg: rgba(255, 255, 255, 0.06);
 
   --radius-sm: 8px;
   --radius: 12px;
   --radius-lg: 16px;
+  --card-radius: var(--radius-lg);
+  --card-border: var(--border);
+  --card-shadow: var(--shadow-sm);
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
   --shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
   --shadow-lg: 0 20px 45px rgba(15, 23, 42, 0.2);
 
   --sidebar-width: 268px;
-  --topbar-height: 64px;
+  --topbar-height: 72px;
+  --content-max-width: 1440px;
   --font: 'Inter', 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
 }

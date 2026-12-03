@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/Feedback.jsx';
 import Icon from '../../components/Icon.jsx';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { changeUserRole, listUsers, setUserActive, updateUser } from '../../services/usersService.js';
 import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { ALL_ROLES, PERMISSIONS, roleLabel, roleOptionsFor } from '../../utils/permissions.js';
@@ -20,6 +22,7 @@ const LIMIT = 10;
 export default function UsersPage() {
   const toast = useToast();
   const { user: me, can } = usePermissions();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.USERS_VIEW);
 
   const [query, setQuery] = useState('');
@@ -88,7 +91,7 @@ export default function UsersPage() {
   }
 
   async function confirmRoleChange(newRole) {
-    if (!roleTarget || saving) return;
+    if (!roleTarget || saving || subscriptionReadOnly) return;
     setSaving(true);
     setDialogError('');
     setDialogFieldErrors({});
@@ -108,7 +111,7 @@ export default function UsersPage() {
   }
 
   async function confirmEdit(values) {
-    if (!editTarget || saving) return;
+    if (!editTarget || saving || subscriptionReadOnly) return;
     setSaving(true);
     setDialogError('');
     setDialogFieldErrors({});
@@ -128,7 +131,7 @@ export default function UsersPage() {
   }
 
   async function confirmActiveChange() {
-    if (!activeTarget || saving) return;
+    if (!activeTarget || saving || subscriptionReadOnly) return;
     setSaving(true);
     setDialogError('');
     setDialogFieldErrors({});
@@ -171,6 +174,7 @@ export default function UsersPage() {
               aria-label="Buscar usuarios por nombre, correo o documento"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              maxLength={FIELD_LIMITS.searchQuery.max}
               disabled={loading}
             />
           </label>
@@ -214,7 +218,7 @@ export default function UsersPage() {
               onChangeRole={openRoleDialog}
               onEdit={openEditDialog}
               onToggleActive={openActiveDialog}
-              readOnly={PREVIEW_MODE}
+              readOnly={PREVIEW_MODE || subscriptionReadOnly}
             />
             <div className="pagination" role="navigation" aria-label="Paginación de usuarios">
               <span className="pagination__info">{total > 0 ? `${offset + 1}–${Math.min(offset + LIMIT, total)} de ${total}` : '0 usuarios'}</span>
@@ -234,6 +238,7 @@ export default function UsersPage() {
         loading={saving}
         error={dialogError}
         fieldError={dialogFieldErrors.role}
+        readOnly={subscriptionReadOnly}
         onConfirm={confirmRoleChange}
         onCancel={closeDialogs}
       />
@@ -243,6 +248,7 @@ export default function UsersPage() {
         loading={saving}
         error={dialogError}
         fieldErrors={dialogFieldErrors}
+        readOnly={subscriptionReadOnly}
         onConfirm={confirmEdit}
         onCancel={closeDialogs}
       />
@@ -252,6 +258,7 @@ export default function UsersPage() {
         title={activeTarget?.is_active ? 'Desactivar cuenta' : 'Activar cuenta'}
         confirmLabel={activeTarget?.is_active ? 'Desactivar' : 'Activar'}
         loading={saving}
+        confirmDisabled={subscriptionReadOnly}
         error={dialogError}
         onCancel={closeDialogs}
         onConfirm={confirmActiveChange}

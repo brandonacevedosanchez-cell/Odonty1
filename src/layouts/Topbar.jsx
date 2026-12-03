@@ -1,34 +1,103 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
-import { RoleBadge } from '../components/Badges.jsx';
-import { useAuth } from '../context/AuthContext.jsx';
+import { FIELD_LIMITS } from '../constants/fieldLimits.js';
+import { PREVIEW_MODE } from '../config/preview.js';
+import { usePermissions } from '../hooks/usePermissions.js';
 import { getSectionTitle } from '../routes/navigation.js';
-import { initials } from '../utils/format.js';
+import { getUnreadNotificationCount } from '../services/notificationsService.js';
+import { buildPatientsSearchPath } from '../utils/patientsSearch.js';
+import { PERMISSIONS } from '../utils/permissions.js';
 
-export default function Topbar({ onMenu, onSignOut }) {
-  const { user } = useAuth();
+const BOGOTA_TIME_ZONE = 'America/Bogota';
+const UNREAD_POLL_MS = 60_000;
+
+const longDateFormatter = new Intl.DateTimeFormat('es-CO', {
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  timeZone: BOGOTA_TIME_ZONE,
+});
+
+const shortDateFormatter = new Intl.DateTimeFormat('es-CO', {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  timeZone: BOGOTA_TIME_ZONE,
+});
+
+export default function Topbar({ onMenu }) {
   const { pathname } = useLocation();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef(null);
+  const navigate = useNavigate();
+  const { can } = usePermissions();
+  const canViewNotifications = can(PERMISSIONS.NOTIFICATIONS_VIEW);
+  const canSearchPatients = can(PERMISSIONS.PATIENTS_VIEW);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadError, setUnreadError] = useState(false);
+  const today = new Date();
 
   useEffect(() => {
-    setMenuOpen(false);
-  }, [pathname]);
+    if (!canViewNotifications || PREVIEW_MODE) return undefined;
 
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const onPointer = (event) => {
-      if (menuRef.current && !menuRef.current.contains(event.target)) setMenuOpen(false);
+    let cancelled = false;
+    let timer = null;
+    let inFlight = false;
+
+    const load = async () => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      try {
+        const data = await getUnreadNotificationCount();
+        if (cancelled) return;
+        const unread = Number(data?.unread);
+        setUnreadCount(Number.isFinite(unread) && unread >= 0 ? unread : 0);
+        setUnreadError(false);
+      } catch (error) {
+        // Un fallo de red o del endpoint no cierra la sesión ni rompe la barra.
+        // El cliente API solo invalida la sesión ante un 401 confirmado.
+        if (!cancelled) setUnreadError(true);
+        if (import.meta.env?.DEV) {
+          console.warn('No se pudo actualizar el contador de notificaciones.', error);
+        }
+      } finally {
+        inFlight = false;
+      }
     };
-    const onKey = (event) => event.key === 'Escape' && setMenuOpen(false);
-    document.addEventListener('mousedown', onPointer);
-    document.addEventListener('keydown', onKey);
+
+    const stop = () => {
+      if (timer) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const start = () => {
+      if (timer || document.hidden) return;
+      load();
+      timer = window.setInterval(load, UNREAD_POLL_MS);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+
+    start();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     return () => {
-      document.removeEventListener('mousedown', onPointer);
-      document.removeEventListener('keydown', onKey);
+      cancelled = true;
+      stop();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [menuOpen]);
+  }, [canViewNotifications]);
+
+  const handleSearch = (event) => {
+    event.preventDefault();
+    navigate(buildPatientsSearchPath(searchTerm));
+  };
 
   return (
     <header className="topbar">
@@ -37,37 +106,44 @@ export default function Topbar({ onMenu, onSignOut }) {
       </button>
       <h2 className="topbar__title">{getSectionTitle(pathname)}</h2>
 
-      <div className="profile" ref={menuRef}>
-        <button
-          type="button"
-          className="profile__button"
-          onClick={() => setMenuOpen((v) => !v)}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-        >
-          <span className="avatar" aria-hidden="true">
-            {initials(user?.full_name)}
-          </span>
-          <span className="profile__info">
-            <span className="profile__name">{user?.full_name}</span>
-            <RoleBadge role={user?.role_name} />
-          </span>
-          <Icon name="chevron-down" size={16} />
-        </button>
+      {canSearchPatients && (
+        <form className="topbar__search" role="search" onSubmit={handleSearch}>
+          <Icon name="search" size={17} />
+          <input
+            className="topbar__search-input"
+            type="search"
+            name="q"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            placeholder="Buscar paciente por nombre o documento"
+            aria-label="Buscar paciente por nombre o documento"
+            maxLength={FIELD_LIMITS.searchQuery.max}
+          />
+        </form>
+      )}
 
-        {menuOpen && (
-          <div className="menu" role="menu">
-            <div className="menu__header">
-              <p className="menu__name">{user?.full_name}</p>
-              <p className="menu__email">{user?.email}</p>
-            </div>
-            <Link to="/configuracion" className="menu__item" role="menuitem">
-              <Icon name="settings" size={17} /> Configuración de la cuenta
-            </Link>
-            <button type="button" className="menu__item menu__item--danger" role="menuitem" onClick={onSignOut}>
-              <Icon name="logout" size={17} /> Cerrar sesión
-            </button>
-          </div>
+      <div className="topbar__actions">
+        <time className="topbar__date" dateTime={today.toISOString()}>
+          <span className="topbar__date-full">{longDateFormatter.format(today)}</span>
+          <span className="topbar__date-compact">{shortDateFormatter.format(today)}</span>
+        </time>
+
+        {canViewNotifications && (
+          <Link
+            to="/notificaciones"
+            className="topbar__icon-button"
+            aria-label={unreadError
+              ? 'Notificaciones. No se pudo actualizar el contador.'
+              : unreadCount > 0 ? `Notificaciones, ${unreadCount} sin leer` : 'Notificaciones'}
+            title={unreadError ? 'No se pudo actualizar el contador de notificaciones' : 'Notificaciones'}
+          >
+            <Icon name="bell" size={20} />
+            {unreadCount > 0 && (
+              <span className="topbar__badge" aria-hidden="true">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </Link>
         )}
       </div>
     </header>

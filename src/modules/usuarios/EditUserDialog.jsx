@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import { TextField } from '../../components/FormField.jsx';
 import { validateEmail, validateFullName } from '../../utils/validators.js';
+import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
+import { validateProfessionalRegistry } from '../../utils/ministryFields.js';
 
-const EMPTY = { full_name: '', email: '', phone_number: '' };
+const EMPTY = { full_name: '', email: '', phone_number: '', professional_registry: '' };
 
-export default function EditUserDialog({ target, loading, error, fieldErrors = {}, onConfirm, onCancel }) {
+export default function EditUserDialog({ target, loading, error, fieldErrors = {}, readOnly = false, onConfirm, onCancel }) {
   const [values, setValues] = useState(EMPTY);
   const [touched, setTouched] = useState({});
   const [dismissedErrors, setDismissedErrors] = useState({});
@@ -15,16 +17,20 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
       full_name: target?.full_name ?? '',
       email: target?.email ?? '',
       phone_number: target?.phone_number ?? '',
+      professional_registry: target?.professional_registry ?? '',
     });
     setTouched({});
     setDismissedErrors({});
-  }, [target?.id, target?.full_name, target?.email, target?.phone_number]);
+  }, [target?.id, target?.full_name, target?.email, target?.phone_number, target?.professional_registry]);
 
   if (!target) return null;
 
   const errors = {
     full_name: values.full_name.trim() ? validateFullName(values.full_name) : '',
     email: values.email.trim() ? validateEmail(values.email) : '',
+    professional_registry: target.role_name === 'odontologo'
+      ? validateProfessionalRegistry(values.professional_registry)
+      : '',
   };
   const showError = (field) => (
     (!dismissedErrors[field] && fieldErrors[field]) || (touched[field] || touched.all ? errors[field] : '')
@@ -38,6 +44,9 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
       full_name: values.full_name.trim(),
       email: values.email.trim(),
       phone_number: values.phone_number.trim(),
+      professional_registry: target.role_name === 'odontologo'
+        ? values.professional_registry.trim()
+        : undefined,
     });
   }
 
@@ -47,7 +56,7 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
       title="Editar trabajador"
       confirmLabel="Guardar cambios"
       loading={loading}
-      confirmDisabled={hasErrors}
+      confirmDisabled={hasErrors || readOnly}
       error={error}
       onCancel={onCancel}
       onConfirm={submit}
@@ -66,7 +75,7 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
         error={showError('full_name')}
         disabled={loading}
         autoComplete="off"
-        maxLength={150}
+        maxLength={maxLengthFor(FIELD_LIMITS.fullName, target.full_name)}
       />
       <TextField
         label="Correo electrónico"
@@ -80,6 +89,7 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
         error={showError('email')}
         disabled={loading}
         autoComplete="off"
+        maxLength={maxLengthFor(FIELD_LIMITS.email, target.email)}
       />
       <TextField
         label="Teléfono"
@@ -92,7 +102,23 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
         inputMode="tel"
         disabled={loading}
         autoComplete="off"
+        maxLength={maxLengthFor(FIELD_LIMITS.phoneNumber, target.phone_number)}
       />
+      {target.role_name === 'odontologo' && (
+        <TextField
+          label="Registro profesional (ReTHUS)"
+          value={values.professional_registry}
+          onChange={(event) => {
+            setDismissedErrors((current) => ({ ...current, professional_registry: true }));
+            setValues((current) => ({ ...current, professional_registry: event.target.value }));
+          }}
+          onBlur={() => setTouched((current) => ({ ...current, professional_registry: true }))}
+          error={showError('professional_registry')}
+          disabled={loading}
+          autoComplete="off"
+          maxLength={FIELD_LIMITS.professionalRegistry.max}
+        />
+      )}
     </ConfirmDialog>
   );
 }

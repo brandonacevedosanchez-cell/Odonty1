@@ -4,40 +4,46 @@ import Icon from '../../components/Icon.jsx';
 import { FieldError } from '../../components/FormField.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
 import {
+  NOTIFICATION_MESSAGE_MAX_LENGTH,
   NOTIFICATION_MESSAGE_MIN_LENGTH,
   NOTIFICATION_TITLE_MAX_LENGTH,
   NOTIFICATION_TITLE_MIN_LENGTH,
-  NOTIFICATION_TYPE_MAX_LENGTH,
-  NOTIFICATION_TYPE_MIN_LENGTH,
 } from '../../constants/apiValues.js';
+import { FIELD_LIMITS, NOTIFICATION_TYPES } from '../../constants/fieldLimits.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import {
   createNotification,
   listNotifications,
+  markAllNotificationsRead,
   markNotificationRead,
 } from '../../services/notificationsService.js';
 import { listUsers } from '../../services/usersService.js';
+import { isUnavailableError } from '../../utils/apiAvailability.js';
 import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { formatDateTime } from '../../utils/format.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 
 const LIMIT = 15;
-const EMPTY = { user_id: '', title: '', message: '', type: 'info', appointment_id: '', patient_id: '' };
+const EMPTY = { user_id: '', title: '', message: '', type: NOTIFICATION_TYPES[0], appointment_id: '', patient_id: '' };
 
 const isRead = (notification) => Boolean(notification?.is_read ?? notification?.read_at);
 
 export default function NotificationsPage() {
   const toast = useToast();
   const { can } = usePermissions();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.NOTIFICATIONS_VIEW);
   const canCreate = can(PERMISSIONS.NOTIFICATIONS_CREATE);
 
   const [filter, setFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(null);
   const [marking, setMarking] = useState(false);
+  const [markingAll, setMarkingAll] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
   const [values, setValues] = useState(EMPTY);
   const [formError, setFormError] = useState('');
@@ -54,6 +60,11 @@ export default function NotificationsPage() {
     { enabled: canView, deps: [filter, offset] },
   );
   const notifications = Array.isArray(listQuery.data?.data) ? listQuery.data.data : [];
+  const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
+  const visibleNotifications = notifications.filter((notification) =>
+    [notification.title, notification.message, notification.body, notification.type]
+      .some((value) => String(value ?? '').toLocaleLowerCase().includes(normalizedSearch)),
+  );
   const total = Number.isFinite(listQuery.data?.total) ? listQuery.data.total : notifications.length;
   const pages = Math.max(1, Math.ceil(total / LIMIT));
   const page = Math.floor(offset / LIMIT) + 1;
@@ -65,7 +76,7 @@ export default function NotificationsPage() {
   const users = Array.isArray(usersQuery.data?.data) ? usersQuery.data.data : [];
 
   async function handleMarkRead(notification) {
-    if (!notification || marking || isRead(notification)) return;
+    if (!notification || marking || subscriptionReadOnly || isRead(notification)) return;
     setMarking(true);
     try {
       const updated = await markNotificationRead(notification.id);
@@ -79,9 +90,31 @@ export default function NotificationsPage() {
     }
   }
 
+  async function handleMarkAllRead() {
+    if (markingAll || subscriptionReadOnly) return;
+    setMarkingAll(true);
+    try {
+      const result = await markAllNotificationsRead();
+      const updated = Number(result?.updated ?? 0);
+      toast.success(updated > 0
+        ? `Se marcaron ${updated} notificaciones como leídas.`
+        : 'No había notificaciones sin leer.');
+      setSelected(null);
+      await listQuery.reload({ silent: true });
+    } catch (error) {
+      if (isUnavailableError(error)) {
+        toast.info('Esta función aún no está disponible en este servidor.');
+      } else {
+        toast.error(getErrorMessage(error));
+      }
+    } finally {
+      setMarkingAll(false);
+    }
+  }
+
   async function handleCreate(event) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || subscriptionReadOnly) return;
     setFormError('');
     setFieldErrors({});
     if (!values.user_id) {
@@ -91,16 +124,16 @@ export default function NotificationsPage() {
     const type = values.type.trim();
     const title = values.title.trim();
     const message = values.message.trim();
-    if (type.length < NOTIFICATION_TYPE_MIN_LENGTH || type.length > NOTIFICATION_TYPE_MAX_LENGTH) {
-      setFieldErrors({ type: `El tipo debe tener entre ${NOTIFICATION_TYPE_MIN_LENGTH} y ${NOTIFICATION_TYPE_MAX_LENGTH} caracteres.` });
+    if (!NOTIFICATION_TYPES.includes(type)) {
+      setFieldErrors({ type: 'Selecciona un tipo de notificación válido.' });
       return;
     }
     if (title.length < NOTIFICATION_TITLE_MIN_LENGTH || title.length > NOTIFICATION_TITLE_MAX_LENGTH) {
       setFieldErrors({ title: `El título debe tener entre ${NOTIFICATION_TITLE_MIN_LENGTH} y ${NOTIFICATION_TITLE_MAX_LENGTH} caracteres.` });
       return;
     }
-    if (message.length < NOTIFICATION_MESSAGE_MIN_LENGTH) {
-      setFieldErrors({ message: `El mensaje debe tener al menos ${NOTIFICATION_MESSAGE_MIN_LENGTH} caracteres.` });
+    if (message.length < NOTIFICATION_MESSAGE_MIN_LENGTH || message.length > NOTIFICATION_MESSAGE_MAX_LENGTH) {
+      setFieldErrors({ message: `El mensaje debe tener entre ${NOTIFICATION_MESSAGE_MIN_LENGTH} y ${NOTIFICATION_MESSAGE_MAX_LENGTH} caracteres.` });
       return;
     }
     setSaving(true);
@@ -134,7 +167,7 @@ export default function NotificationsPage() {
         description="Consulta tus avisos y administra los recordatorios del sistema."
         actions={
           canCreate && (
-            <button type="button" className="btn btn--primary" onClick={() => { setFormOpen((open) => !open); setFormError(''); }}>
+            <button type="button" className="btn btn--primary" onClick={() => { setFormOpen((open) => !open); setFormError(''); }} disabled={subscriptionReadOnly}>
               <Icon name="plus" size={17} /> Nueva notificación
             </button>
           )
@@ -165,8 +198,12 @@ export default function NotificationsPage() {
               </label>
               <label className="field">
                 <span className="field__label">Tipo</span>
-                <input className="input" value={values.type} onChange={(event) => { setValues((v) => ({ ...v, type: event.target.value })); setFieldErrors((current) => ({ ...current, type: '' })); }} disabled={saving} minLength={NOTIFICATION_TYPE_MIN_LENGTH} maxLength={NOTIFICATION_TYPE_MAX_LENGTH} required />
-                <span className="field__hint">Texto libre, entre {NOTIFICATION_TYPE_MIN_LENGTH} y {NOTIFICATION_TYPE_MAX_LENGTH} caracteres.</span>
+                <select className="input" value={values.type} onChange={(event) => { setValues((v) => ({ ...v, type: event.target.value })); setFieldErrors((current) => ({ ...current, type: '' })); }} disabled={saving} required>
+                  {NOTIFICATION_TYPES.map((type) => (
+                    <option key={type} value={type}>{type}</option>
+                  ))}
+                </select>
+                <span className="field__hint">El contrato solo admite el tipo «manual».</span>
                 <FieldError error={fieldErrors.type} />
               </label>
               <label className="field module-form-grid__wide">
@@ -176,7 +213,7 @@ export default function NotificationsPage() {
               </label>
               <label className="field module-form-grid__wide">
                 <span className="field__label">Mensaje</span>
-                <textarea className="input module-textarea" value={values.message} onChange={(event) => { setValues((v) => ({ ...v, message: event.target.value })); setFieldErrors((current) => ({ ...current, message: '' })); }} disabled={saving} minLength={NOTIFICATION_MESSAGE_MIN_LENGTH} required />
+                <textarea className="input module-textarea" value={values.message} onChange={(event) => { setValues((v) => ({ ...v, message: event.target.value })); setFieldErrors((current) => ({ ...current, message: '' })); }} disabled={saving} minLength={NOTIFICATION_MESSAGE_MIN_LENGTH} maxLength={NOTIFICATION_MESSAGE_MAX_LENGTH} required />
                 <FieldError error={fieldErrors.message} />
               </label>
               <label className="field">
@@ -192,7 +229,7 @@ export default function NotificationsPage() {
             </div>
             <div className="form__actions">
               <button type="button" className="btn btn--secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancelar</button>
-              <button type="submit" className="btn btn--primary" disabled={saving}>
+              <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly}>
                 {saving ? <Spinner size={16} /> : <Icon name="bell" size={16} />}
                 {saving ? 'Enviando…' : 'Crear notificación'}
               </button>
@@ -207,20 +244,46 @@ export default function NotificationsPage() {
             <h2 className="panel__title">Centro de notificaciones</h2>
             <p className="module-muted">{total} {total === 1 ? 'notificación' : 'notificaciones'}{filter === 'unread' ? ' sin leer' : ''}</p>
           </div>
-          <div className="module-segmented" role="group" aria-label="Filtrar notificaciones">
-            {[['all', 'Todas'], ['unread', 'Sin leer']].map(([key, label]) => (
-              <button
-                type="button"
-                key={key}
-                className={filter === key ? 'module-segmented__active' : ''}
-                aria-pressed={filter === key}
-                onClick={() => setFilter(key)}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="notifications-toolbar__actions">
+            <div className="module-segmented" role="group" aria-label="Filtrar notificaciones">
+              {[['all', 'Todas'], ['unread', 'Sin leer']].map(([key, label]) => (
+                <button
+                  type="button"
+                  key={key}
+                  className={filter === key ? 'module-segmented__active' : ''}
+                  aria-pressed={filter === key}
+                  onClick={() => setFilter(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn btn--secondary btn--sm"
+              onClick={handleMarkAllRead}
+              disabled={markingAll || subscriptionReadOnly || notifications.length === 0}
+            >
+              {markingAll ? <Spinner size={15} /> : <Icon name="check" size={15} />}
+              Marcar todas como leídas
+            </button>
           </div>
         </div>
+
+        <label className="field module-search">
+          <span className="field__label">Buscar en esta página</span>
+          <input
+            className="input"
+            type="search"
+            value={searchQuery}
+            maxLength={FIELD_LIMITS.searchQuery.max}
+            onChange={(event) => {
+              setSearchQuery(event.target.value);
+              setSelected(null);
+            }}
+            aria-label="Buscar notificaciones en esta página"
+          />
+        </label>
 
         {listQuery.loading && <LoadingState message="Cargando notificaciones…" />}
         {!listQuery.loading && listQuery.error && (
@@ -236,26 +299,34 @@ export default function NotificationsPage() {
         {!listQuery.loading && !listQuery.error && notifications.length > 0 && (
           <>
             <div className="notifications-content">
-              <ul className="notifications-list notification-items">
-                {notifications.map((notification) => (
-                  <li key={notification.id}>
-                    <button
-                      type="button"
-                      className={`notification-item ${isRead(notification) ? '' : 'notification-item--unread'} ${selected?.id === notification.id ? 'notification-item--active' : ''}`.trim()}
-                      onClick={() => { setSelected(notification); handleMarkRead(notification); }}
-                    >
-                      <span className="notification-item__date">{formatDateTime(notification.created_at)}</span>
-                      <span className="notification-item__body">
-                        <strong>{notification.title || notification.type || 'Notificación'}</strong>
-                        <span className="module-muted">{notification.message || notification.body || ''}</span>
-                      </span>
-                      <span className={`badge ${isRead(notification) ? 'badge--neutral' : 'badge--info'}`}>
-                        {isRead(notification) ? 'Leída' : 'Sin leer'}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              {visibleNotifications.length > 0 ? (
+                <ul className="notifications-list notification-items">
+                  {visibleNotifications.map((notification) => (
+                    <li key={notification.id}>
+                      <button
+                        type="button"
+                        className={`notification-item ${isRead(notification) ? '' : 'notification-item--unread'} ${selected?.id === notification.id ? 'notification-item--active' : ''}`.trim()}
+                        onClick={() => { setSelected(notification); if (!subscriptionReadOnly) handleMarkRead(notification); }}
+                      >
+                        <span className="notification-item__date">{formatDateTime(notification.created_at)}</span>
+                        <span className="notification-item__body">
+                          <strong>{notification.title || notification.type || 'Notificación'}</strong>
+                          <span className="module-muted">{notification.message || notification.body || ''}</span>
+                        </span>
+                        <span className={`badge ${isRead(notification) ? 'badge--neutral' : 'badge--info'}`}>
+                          {isRead(notification) ? 'Leída' : 'Sin leer'}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState
+                  icon="search"
+                  title="No se encontraron notificaciones"
+                  text="Prueba con otros términos en esta página."
+                />
+              )}
               <aside className="notification-detail" aria-live="polite">
                 <span className="notification-detail__icon"><Icon name="bell" size={21} /></span>
                 {selected ? (
@@ -264,7 +335,7 @@ export default function NotificationsPage() {
                     <p className="module-muted">{formatDateTime(selected.created_at)}</p>
                     <p>{selected.message || selected.body || 'Sin mensaje.'}</p>
                     {!isRead(selected) && (
-                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => handleMarkRead(selected)} disabled={marking}>
+                      <button type="button" className="btn btn--secondary btn--sm" onClick={() => handleMarkRead(selected)} disabled={marking || subscriptionReadOnly}>
                         {marking ? <Spinner size={15} /> : <Icon name="check" size={15} />} Marcar como leída
                       </button>
                     )}

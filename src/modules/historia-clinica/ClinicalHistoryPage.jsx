@@ -1,23 +1,36 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, EmptyState, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import { FieldError } from '../../components/FormField.jsx';
+import ClarificationDialog from '../../components/ClarificationDialog.jsx';
+import ClarificationsList from '../../components/ClarificationsList.jsx';
 import Icon from '../../components/Icon.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { CLINICAL_TEXT_MIN_LENGTH } from '../../constants/apiValues.js';
-import { listAppointments } from '../../services/appointmentsService.js';
-import { createClinicalEntry, getClinicalEntry, listClinicalHistory } from '../../services/clinicalHistoryService.js';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
+import { appointmentStatusLabel, listAppointments } from '../../services/appointmentsService.js';
+import {
+  createClinicalClarification,
+  createClinicalEntry,
+  getClinicalEntry,
+  listClinicalHistory,
+} from '../../services/clinicalHistoryService.js';
 import { listPatients } from '../../services/patientsService.js';
-import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
+import { evaluateRegistrationWindow } from '../../utils/appointmentWindow.js';
+import { isValidCie10Code, normalizeCie10Code } from '../../utils/cie10.js';
+import { getErrorMessage, getFieldErrors, getFormErrorMessage } from '../../utils/errors.js';
 import { formatDateTime } from '../../utils/format.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 import PatientAlertsBanner from '../pacientes/PatientAlertsBanner.jsx';
+import Cie10Search from './Cie10Search.jsx';
 
 const LIMIT = 10;
 const EMPTY = {
   appointment_id: '',
+  diagnosis_code: '',
   motivo_consulta: '',
   antecedentes: '',
   examen: '',
@@ -40,6 +53,14 @@ const REQUIRED_FIELDS = [
   ['tratamiento', 'El tratamiento'],
 ];
 
+const FIELD_LIMIT_BY_NAME = {
+  motivo_consulta: FIELD_LIMITS.clinicalChiefComplaint,
+  antecedentes: FIELD_LIMITS.clinicalText,
+  examen: FIELD_LIMITS.clinicalText,
+  diagnostico: FIELD_LIMITS.clinicalText,
+  tratamiento: FIELD_LIMITS.clinicalText,
+};
+
 function patientLabel(patient) {
   return [patient?.full_name, patient?.document_number ? `· ${patient.document_number}` : ''].filter(Boolean).join(' ');
 }
@@ -47,6 +68,7 @@ function patientLabel(patient) {
 export default function ClinicalHistoryPage() {
   const toast = useToast();
   const { can } = usePermissions();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.CLINICAL_HISTORY_VIEW);
   const canCreate = can(PERMISSIONS.CLINICAL_HISTORY_CREATE);
 
@@ -61,6 +83,10 @@ export default function ClinicalHistoryPage() {
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [entryOverrides, setEntryOverrides] = useState({});
+  const [clarificationTarget, setClarificationTarget] = useState(null);
+  const [clarificationSaving, setClarificationSaving] = useState(false);
+  const [clarificationError, setClarificationError] = useState('');
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300);
@@ -90,6 +116,14 @@ export default function ClinicalHistoryPage() {
     () => (Array.isArray(appointmentsQuery.data) ? appointmentsQuery.data : []),
     [appointmentsQuery.data],
   );
+  const selectedAppointment = useMemo(
+    () => appointments.find((appointment) => String(appointment.id) === String(values.appointment_id)) ?? null,
+    [appointments, values.appointment_id],
+  );
+  const registrationWindow = useMemo(
+    () => (selectedAppointment ? evaluateRegistrationWindow(selectedAppointment) : null),
+    [selectedAppointment],
+  );
 
   function choosePatient(patient) {
     setSelected(patient);
@@ -98,6 +132,8 @@ export default function ClinicalHistoryPage() {
     setDetail(null);
     setFormOpen(false);
     setValues(EMPTY);
+    setEntryOverrides({});
+    setClarificationTarget(null);
   }
 
   async function toggleEntry(entry) {
@@ -118,11 +154,16 @@ export default function ClinicalHistoryPage() {
 
   async function handleCreate(event) {
     event.preventDefault();
-    if (!selected || saving) return;
+    if (!selected || saving || subscriptionReadOnly) return;
     setFormError('');
     setFieldErrors({});
     if (!values.appointment_id) {
       setFormError('Selecciona la cita que se está atendiendo: solo se permite una entrada por cita.');
+      return;
+    }
+    const windowState = selectedAppointment ? evaluateRegistrationWindow(selectedAppointment) : null;
+    if (windowState && !windowState.allowed) {
+      setFormError(windowState.reason);
       return;
     }
     const missing = REQUIRED_FIELDS.find(([field]) => String(values[field] ?? '').trim().length < CLINICAL_TEXT_MIN_LENGTH);
@@ -130,11 +171,21 @@ export default function ClinicalHistoryPage() {
       setFieldErrors({ [missing[0]]: `${missing[1]} debe tener al menos ${CLINICAL_TEXT_MIN_LENGTH} caracteres.` });
       return;
     }
+    const overLimit = FIELDS.find(([field]) => String(values[field] ?? '').length > FIELD_LIMIT_BY_NAME[field].max);
+    if (overLimit) {
+      setFieldErrors({ [overLimit[0]]: `${overLimit[1]} debe tener máximo ${FIELD_LIMIT_BY_NAME[overLimit[0]].max} caracteres.` });
+      return;
+    }
+    if (!isValidCie10Code(values.diagnosis_code)) {
+      setFieldErrors({ diagnosis_code: 'Selecciona un diagnóstico CIE-10 válido del catálogo.' });
+      return;
+    }
     setSaving(true);
     try {
       // ClinicalEntryCreateIn no acepta patient_id: el backend lo deduce de la cita.
       await createClinicalEntry({
         appointment_id: Number(values.appointment_id),
+        diagnosis_code: normalizeCie10Code(values.diagnosis_code),
         motivo_consulta: values.motivo_consulta.trim(),
         antecedentes: values.antecedentes.trim() || undefined,
         examen: values.examen.trim(),
@@ -149,13 +200,60 @@ export default function ClinicalHistoryPage() {
     } catch (error) {
       const validationErrors = getFieldErrors(error);
       setFieldErrors(validationErrors);
-      setFormError(Object.keys(validationErrors).length ? '' : getErrorMessage(error));
+      setFormError(
+        error?.status === 400 && typeof error.detail === 'string'
+          ? error.detail
+          : Object.keys(validationErrors).length ? '' : getFormErrorMessage(error),
+      );
     } finally {
       setSaving(false);
     }
   }
 
-  const shown = expanded && detail && detail.id === expanded ? detail : entries.find((entry) => entry.id === expanded);
+  const shownEntry = expanded ? entries.find((entry) => entry.id === expanded) : null;
+  const shown = expanded
+    ? (detail && detail.id === expanded ? detail : entryOverrides[expanded] ?? shownEntry)
+    : null;
+
+  const clarificationSuggestion = canCreate && (
+    Boolean(registrationWindow?.suggestsClarification) || /nota aclaratoria/i.test(formError)
+  );
+  const suggestionEntry = clarificationSuggestion
+    ? entries.find((entry) => String(entry.appointment_id) === String(values.appointment_id)) ?? null
+    : null;
+
+  function openClarification(entry) {
+    setClarificationTarget(entry);
+    setClarificationError('');
+  }
+
+  function closeClarification() {
+    if (clarificationSaving) return;
+    setClarificationTarget(null);
+    setClarificationError('');
+  }
+
+  async function handleCreateClarification(text) {
+    if (!clarificationTarget || subscriptionReadOnly) return;
+    setClarificationSaving(true);
+    setClarificationError('');
+    try {
+      const updated = await createClinicalClarification(clarificationTarget.id, text);
+      if (!updated || typeof updated !== 'object' || !updated.id || !Array.isArray(updated.clarifications)) {
+        setClarificationError('El servidor no devolvió la consulta actualizada con sus notas aclaratorias.');
+        return;
+      }
+      const saved = updated;
+      setEntryOverrides((current) => ({ ...current, [saved.id]: saved }));
+      setDetail((current) => (current && current.id === saved.id ? saved : current));
+      setClarificationTarget(null);
+      toast.success('Nota aclaratoria agregada.');
+    } catch (error) {
+      setClarificationError(getErrorMessage(error));
+    } finally {
+      setClarificationSaving(false);
+    }
+  }
 
   return (
     <>
@@ -179,6 +277,7 @@ export default function ClinicalHistoryPage() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Nombre, correo o documento"
               aria-label="Buscar paciente para consultar la historia clínica"
+              maxLength={FIELD_LIMITS.searchQuery.max}
             />
           </label>
         </div>
@@ -245,6 +344,7 @@ export default function ClinicalHistoryPage() {
                   onChange={(event) => {
                     setValues((v) => ({ ...v, appointment_id: event.target.value }));
                     setFieldErrors((current) => ({ ...current, appointment_id: '' }));
+                    setFormError('');
                   }}
                   disabled={saving || appointmentsQuery.loading}
                   required
@@ -252,7 +352,7 @@ export default function ClinicalHistoryPage() {
                   <option value="">Selecciona una cita</option>
                   {appointments.map((appointment) => (
                     <option key={appointment.id} value={appointment.id}>
-                      {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)} · {appointment.reason || 'Sin motivo'}
+                      {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)} · {appointment.reason || 'Sin motivo'} · {appointmentStatusLabel(appointment.status)}
                     </option>
                   ))}
                 </select>
@@ -262,6 +362,45 @@ export default function ClinicalHistoryPage() {
                   <span className="field__hint">No hay citas disponibles. Crea una cita antes de registrar la consulta.</span>
                 )}
               </label>
+              {registrationWindow && !registrationWindow.allowed && (
+                <Alert type="warning">{registrationWindow.reason}</Alert>
+              )}
+              {clarificationSuggestion && (
+                <div className="form__suggestion">
+                  {suggestionEntry ? (
+                    <button
+                      type="button"
+                      className="btn btn--secondary btn--sm"
+                      onClick={() => {
+                        setFormOpen(false);
+                        openClarification(entryOverrides[suggestionEntry.id] ?? suggestionEntry);
+                      }}
+                    >
+                      <Icon name="file-text" size={15} /> Agregar nota aclaratoria
+                    </button>
+                  ) : (
+                    <span className="field__hint">
+                      Puedes agregar una nota aclaratoria desde la consulta correspondiente en la lista de abajo.
+                    </span>
+                  )}
+                </div>
+              )}
+              <div className="field">
+                <span className="field__label">Diagnóstico (CIE-10)</span>
+                <Cie10Search
+                  id="clinical-diagnosis-code"
+                  value={values.diagnosis_code}
+                  onChange={(code) => {
+                    setValues((v) => ({ ...v, diagnosis_code: code }));
+                    setFieldErrors((current) => ({ ...current, diagnosis_code: '' }));
+                  }}
+                  disabled={saving}
+                  error={fieldErrors.diagnosis_code}
+                />
+                <span className="field__hint">
+                  Obligatorio. Busca desde el segundo carácter por código (K021 o K02.1) o por nombre.
+                </span>
+              </div>
               <div className="module-form-grid">
                 {FIELDS.map(([field, label]) => (
                   <label key={field} className={`field ${field === 'motivo_consulta' || field === 'antecedentes' ? 'module-form-grid__wide' : ''}`}>
@@ -276,14 +415,18 @@ export default function ClinicalHistoryPage() {
                       disabled={saving}
                       required={REQUIRED_FIELDS.some(([requiredField]) => requiredField === field)}
                       minLength={REQUIRED_FIELDS.some(([requiredField]) => requiredField === field) ? CLINICAL_TEXT_MIN_LENGTH : undefined}
+                      maxLength={FIELD_LIMIT_BY_NAME[field].max}
                     />
+                    <span className="field__hint">
+                      {String(values[field] ?? '').length} / {FIELD_LIMIT_BY_NAME[field].max} caracteres
+                    </span>
                     <FieldError error={fieldErrors[field]} />
                   </label>
                 ))}
               </div>
               <div className="form__actions">
                 <button type="button" className="btn btn--secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancelar</button>
-                <button type="submit" className="btn btn--primary" disabled={saving}>
+                <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly || Boolean(registrationWindow && !registrationWindow.allowed)}>
                   {saving ? <Spinner size={16} /> : <Icon name="file-text" size={16} />}
                   {saving ? 'Guardando…' : 'Guardar consulta'}
                 </button>
@@ -301,28 +444,58 @@ export default function ClinicalHistoryPage() {
           {!historyQuery.loading && !historyQuery.error && entries.length > 0 && (
             <>
               <ul className="record-list">
-                {entries.map((entry) => (
-                  <li key={entry.id} className="record-card">
-                    <button type="button" className="record-card__head" onClick={() => toggleEntry(entry)} aria-expanded={expanded === entry.id}>
-                      <span>
-                        <strong>{entry.motivo_consulta || 'Consulta clínica'}</strong>
-                        <span className="module-muted"> · {formatDateTime(entry.created_at)}</span>
-                      </span>
-                      <Icon name={expanded === entry.id ? 'chevron-down' : 'arrow-right'} size={16} />
-                    </button>
-                    {expanded === entry.id && shown && (
-                      <dl className="details record-card__body">
-                        {FIELDS.map(([field, label]) => (
-                          <div className="detail" key={field}>
-                            <dt>{label}</dt>
-                            <dd>{shown[field] || '—'}</dd>
-                          </div>
-                        ))}
-                        <div className="detail"><dt>Profesional</dt><dd>{shown.dentist_name || '—'}</dd></div>
-                      </dl>
-                    )}
-                  </li>
-                ))}
+                {entries.map((entry) => {
+                  const currentEntry = entryOverrides[entry.id] ?? entry;
+                  return (
+                    <li key={entry.id} className="record-card">
+                      <button type="button" className="record-card__head" onClick={() => toggleEntry(entry)} aria-expanded={expanded === entry.id}>
+                        <span className="record-card__heading">
+                          <strong>{currentEntry.motivo_consulta || 'Consulta clínica'}</strong>
+                          {currentEntry.diagnosis_code && (
+                            <span className="cie10-badge">
+                              {currentEntry.diagnosis_code}
+                              {currentEntry.diagnosis_name ? ` · ${currentEntry.diagnosis_name}` : ''}
+                            </span>
+                          )}
+                          <span className="module-muted"> · {formatDateTime(currentEntry.created_at)}</span>
+                        </span>
+                        <Icon name={expanded === entry.id ? 'chevron-down' : 'arrow-right'} size={16} />
+                      </button>
+                      {canCreate && (
+                        <div className="record-card__actions">
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--sm"
+                            onClick={() => openClarification(currentEntry)}
+                          >
+                            <Icon name="file-text" size={15} /> Nota aclaratoria
+                          </button>
+                        </div>
+                      )}
+                      {expanded === entry.id && shown && (
+                        <dl className="details record-card__body">
+                          {shown.diagnosis_code && (
+                            <div className="detail detail--cie10">
+                              <dt>Diagnóstico CIE-10</dt>
+                              <dd>
+                                <strong>{shown.diagnosis_code}</strong>
+                                {shown.diagnosis_name ? ` · ${shown.diagnosis_name}` : ''}
+                              </dd>
+                            </div>
+                          )}
+                          {FIELDS.map(([field, label]) => (
+                            <div className="detail" key={field}>
+                              <dt>{label}</dt>
+                              <dd>{shown[field] || '—'}</dd>
+                            </div>
+                          ))}
+                          <div className="detail"><dt>Profesional</dt><dd>{shown.dentist_name || '—'}</dd></div>
+                        </dl>
+                      )}
+                      <ClarificationsList clarifications={currentEntry.clarifications} />
+                    </li>
+                  );
+                })}
               </ul>
               <div className="pagination" role="navigation" aria-label="Paginación de la historia clínica">
                 <span className="pagination__info">{total > 0 ? `${offset + 1}–${Math.min(offset + LIMIT, total)} de ${total}` : '0 registros'}</span>
@@ -336,6 +509,18 @@ export default function ClinicalHistoryPage() {
           )}
         </section>
       )}
+
+      <ClarificationDialog
+        open={Boolean(clarificationTarget)}
+        recordLabel={clarificationTarget
+          ? `Consulta del ${formatDateTime(clarificationTarget.created_at)} · ${clarificationTarget.motivo_consulta || 'Consulta clínica'}`
+          : ''}
+        loading={clarificationSaving}
+        confirmDisabled={subscriptionReadOnly}
+        error={clarificationError}
+        onCancel={closeClarification}
+        onSubmit={handleCreateClarification}
+      />
     </>
   );
 }

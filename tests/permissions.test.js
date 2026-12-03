@@ -10,15 +10,17 @@ const receptionist = { id: 5, role_name: 'recepcionista' };
 
 test('el bypass está desactivado: cada rol solo recibe sus permisos', () => {
   assert.equal(can(admin, PERMISSIONS.USERS_VIEW), true);
-  assert.equal(can(admin, PERMISSIONS.AUDIT_VIEW), false);
+  assert.equal(can(admin, PERMISSIONS.AUDIT_VIEW), true);
   assert.equal(can(admin, PERMISSIONS.CLINICS_REVIEW), false);
+  assert.equal(can(admin, PERMISSIONS.CLINIC_SETTINGS), true);
   assert.equal(can(dentist, PERMISSIONS.USERS_VIEW), false);
+  assert.equal(can(dentist, PERMISSIONS.CLINIC_SETTINGS), false);
   assert.equal(can(null, PERMISSIONS.USERS_VIEW), false);
   assert.equal(can(admin, 'unknown.permission'), false);
 });
 
 test('la matriz de referencia conserva los permisos definidos por rol', () => {
-  assert.ok(!getPermissions(admin).includes(PERMISSIONS.AUDIT_VIEW));
+  assert.ok(getPermissions(admin).includes(PERMISSIONS.AUDIT_VIEW));
   assert.ok(getPermissions(superAdmin).includes(PERMISSIONS.CLINICS_REVIEW));
   assert.ok(!getPermissions(admin).includes(PERMISSIONS.CLINICS_REVIEW));
   assert.ok(!getPermissions(dentist).includes(PERMISSIONS.USERS_VIEW));
@@ -45,6 +47,17 @@ test('la matriz propuesta de acceso clínico coincide con los roles acordados', 
   assert.ok(!getPermissions(dentist).includes(PERMISSIONS.BILLING_VIEW));
   assert.ok(getPermissions(receptionist).includes(PERMISSIONS.PATIENTS_CREATE));
   assert.ok(!getPermissions(receptionist).includes(PERMISSIONS.CLINICAL_HISTORY_VIEW));
+});
+
+test('permissions[] de /auth/me tiene prioridad sobre la matriz por rol', () => {
+  const custom = { id: 9, role_name: 'odontologo', permissions: [PERMISSIONS.ODONTOGRAM_VIEW] };
+  assert.deepEqual(getPermissions(custom), [PERMISSIONS.ODONTOGRAM_VIEW]);
+  assert.equal(can(custom, PERMISSIONS.ODONTOGRAM_VIEW), true);
+  assert.equal(can(custom, PERMISSIONS.CLINICAL_HISTORY_CREATE), false);
+
+  const empty = { id: 10, role_name: 'admin', permissions: [] };
+  assert.deepEqual(getPermissions(empty), []);
+  assert.equal(can(empty, PERMISSIONS.USERS_VIEW), false);
 });
 
 test('el rol usuario ya no se ofrece en el frontend', () => {

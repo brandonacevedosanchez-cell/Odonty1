@@ -1,74 +1,405 @@
-import { EmptyState, ErrorState, LoadingState } from '../../components/Feedback.jsx';
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { Alert, EmptyState, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import Icon from '../../components/Icon.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
+import UnavailableNotice from '../../components/UnavailableNotice.jsx';
+import { PREVIEW_AUDIT_LOG, PREVIEW_MODE } from '../../config/preview.js';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
-import { getAuditLog } from '../../services/usersService.js';
-import { formatDateTime } from '../../utils/format.js';
-import { PERMISSIONS } from '../../utils/permissions.js';
+import {
+  AUDIT_PAGE_SIZE,
+  exportAuditEvents,
+  listAuditActions,
+  listAuditCategories,
+  listAuditEvents,
+} from '../../services/auditService.js';
+import { listUsers } from '../../services/usersService.js';
+import { isUnavailableError } from '../../utils/apiAvailability.js';
+import { getErrorMessage } from '../../utils/errors.js';
+import { formatBogotaDateTime } from '../../utils/format.js';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
+import { PERMISSIONS, ROLES, roleLabel } from '../../utils/permissions.js';
 
-const LIMIT = 100;
+const ENTITY_LABELS = {
+  user: 'Usuario',
+  patient: 'Paciente',
+  appointment: 'Cita',
+  invoice: 'Factura',
+  expense: 'Gasto',
+  control: 'Control',
+  clinic: 'Clínica',
+  consent: 'Autorización',
+  clinical_entry: 'Consulta',
+  odontogram_entry: 'Odontograma',
+};
+
+const EMPTY_FILTERS = {
+  from_date: '',
+  to_date: '',
+  user_id: '',
+  category: '',
+  action: '',
+  q: '',
+  clinic_id: '',
+  entity_type: '',
+  entity_id: '',
+};
+
+function readInitialFilters(searchParams) {
+  return {
+    ...EMPTY_FILTERS,
+    from_date: searchParams.get('from_date') ?? '',
+    to_date: searchParams.get('to_date') ?? '',
+    user_id: searchParams.get('user_id') ?? '',
+    category: searchParams.get('category') ?? '',
+    action: searchParams.get('action') ?? '',
+    q: searchParams.get('q') ?? '',
+    clinic_id: searchParams.get('clinic_id') ?? '',
+    entity_type: searchParams.get('entity_type') ?? '',
+    entity_id: searchParams.get('entity_id') ?? '',
+  };
+}
 
 function detailText(detail) {
   if (detail == null || detail === '') return '—';
-  return typeof detail === 'string' ? detail : JSON.stringify(detail);
+  if (typeof detail === 'string') return detail;
+  try {
+    return JSON.stringify(detail, null, 2);
+  } catch {
+    return String(detail);
+  }
+}
+
+function entityLabel(event) {
+  const label = ENTITY_LABELS[event.entity_type] ?? event.entity_type ?? '—';
+  return event.entity_id != null ? `${label} #${event.entity_id}` : label;
 }
 
 export default function AuditPage() {
-  const { can } = usePermissions();
-  // Sin el permiso audit.view ni siquiera se solicita la información.
-  const { data, loading, error, reload } = useAsync(() => getAuditLog(LIMIT), { enabled: can(PERMISSIONS.AUDIT_VIEW) });
-  const records = Array.isArray(data) ? data : [];
+  const [searchParams] = useSearchParams();
+  const { can, role } = usePermissions();
+  const canView = can(PERMISSIONS.AUDIT_VIEW);
+  const isSuperAdmin = role === ROLES.SUPER_ADMIN;
+
+  const [draft, setDraft] = useState(() => readInitialFilters(searchParams));
+  const [applied, setApplied] = useState(() => readInitialFilters(searchParams));
+  const [offset, setOffset] = useState(0);
+  const [filterError, setFilterError] = useState('');
+  const [selectedId, setSelectedId] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportNotice, setExportNotice] = useState('');
+
+  const eventsQuery = useAsync(
+    () => listAuditEvents({ ...applied, limit: AUDIT_PAGE_SIZE, offset }),
+    { enabled: canView && !PREVIEW_MODE, deps: [applied, offset, canView] },
+  );
+  const categoriesQuery = useAsync(listAuditCategories, { enabled: canView && !PREVIEW_MODE });
+  const actionsQuery = useAsync(listAuditActions, { enabled: canView && !PREVIEW_MODE });
+  const usersQuery = useAsync(() => listUsers({ limit: 200 }), { enabled: canView && !PREVIEW_MODE });
+
+  const previewEvents = useMemo(() => PREVIEW_AUDIT_LOG.map((record) => ({
+    ...record,
+    action_label: record.action,
+    category: 'Usuarios',
+    user_name: 'Usuario de demostración',
+    user_email: 'demo@odonty.local',
+    user_role: 'super_admin',
+    local_datetime: record.created_at,
+    entity_type: 'user',
+    entity_id: record.user_id,
+    ip_address: '127.0.0.1',
+    user_agent: 'Vista previa',
+  })), []);
+
+  const events = PREVIEW_MODE
+    ? previewEvents
+    : (Array.isArray(eventsQuery.data?.data) ? eventsQuery.data.data : []);
+  const total = PREVIEW_MODE
+    ? previewEvents.length
+    : (Number.isFinite(eventsQuery.data?.total) ? eventsQuery.data.total : null);
+  const categories = Array.isArray(categoriesQuery.data) ? categoriesQuery.data : [];
+  const actions = Array.isArray(actionsQuery.data) ? actionsQuery.data : [];
+  const users = Array.isArray(usersQuery.data?.data) ? usersQuery.data.data : [];
+  const filteredActions = useMemo(
+    () => (draft.category ? actions.filter((action) => action.category === draft.category) : actions),
+    [actions, draft.category],
+  );
+  const selected = events.find((event) => event.id === selectedId) ?? null;
+  const unavailable = isUnavailableError(eventsQuery.errorObject);
+  const hasEntityFilter = Boolean(applied.entity_type || applied.entity_id);
+
+  function update(field, value) {
+    setDraft((current) => {
+      const next = { ...current, [field]: value };
+      if (field === 'category') next.action = '';
+      return next;
+    });
+    setFilterError('');
+  }
+
+  function applyFilters(event) {
+    event?.preventDefault();
+    if (draft.from_date && draft.to_date && draft.from_date > draft.to_date) {
+      setFilterError('La fecha inicial no puede ser posterior a la fecha final.');
+      return;
+    }
+    const next = { ...draft };
+    if (next.entity_type === '') next.entity_id = '';
+    setApplied(next);
+    setOffset(0);
+    setSelectedId(null);
+    setFilterError('');
+  }
+
+  function clearFilters() {
+    setDraft(EMPTY_FILTERS);
+    setApplied(EMPTY_FILTERS);
+    setOffset(0);
+    setSelectedId(null);
+    setFilterError('');
+  }
+
+  async function handleExport() {
+    if (exporting) return;
+    setExporting(true);
+    setExportNotice('');
+    try {
+      const blob = await exportAuditEvents(applied);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'auditoria.csv';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setExportNotice(isUnavailableError(error) ? '' : getErrorMessage(error));
+      if (isUnavailableError(error)) setExportNotice('Esta función aún no está disponible en este servidor.');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const pageStart = total === 0 ? 0 : offset + 1;
+  const pageEnd = offset + events.length;
+  const canPrev = offset > 0;
+  const canNext = total == null ? events.length === AUDIT_PAGE_SIZE : offset + events.length < total;
 
   return (
     <>
       <PageHeader
-        title="Historial de auditoría"
-        description={`Acciones administrativas registradas por el sistema (hasta ${LIMIT} registros).`}
+        title="Auditoría"
+        description="Bitácora de acciones de la clínica: quién hizo qué, sobre qué registro, cuándo y desde dónde."
         actions={
-          <button type="button" className="btn btn--secondary" onClick={() => reload()} disabled={loading}>
-            <Icon name="refresh" size={16} /> Actualizar
-          </button>
+          <>
+            <button type="button" className="btn btn--secondary" onClick={() => eventsQuery.reload()} disabled={eventsQuery.loading}>
+              <Icon name="refresh" size={16} /> Actualizar
+            </button>
+            <button type="button" className="btn btn--primary" onClick={handleExport} disabled={exporting || unavailable || PREVIEW_MODE}>
+              {exporting ? <Spinner size={16} /> : <Icon name="download" size={16} />}
+              {exporting ? 'Descargando…' : 'Descargar CSV'}
+            </button>
+          </>
         }
       />
 
-      <section className="panel">
-        {loading && <LoadingState message="Cargando historial…" />}
-        {!loading && error && <ErrorState message={error} onRetry={() => reload()} title="No se pudo cargar el historial" />}
-        {!loading && !error && records.length === 0 && (
-          <EmptyState icon="audit" title="Sin registros" text="Todavía no hay acciones registradas en el historial." />
+      {exportNotice && <Alert type="error">{exportNotice}</Alert>}
+
+      <section className="panel section" aria-labelledby="audit-filters-heading">
+        <h2 className="panel__title" id="audit-filters-heading">Filtros</h2>
+        <form className="form" onSubmit={applyFilters}>
+          <div className="module-form-grid audit-filters">
+            <label className="field">
+              <span className="field__label">Desde</span>
+              <input className="input" type="date" value={draft.from_date} onChange={(event) => update('from_date', event.target.value)} />
+            </label>
+            <label className="field">
+              <span className="field__label">Hasta</span>
+              <input className="input" type="date" value={draft.to_date} onChange={(event) => update('to_date', event.target.value)} />
+            </label>
+            <label className="field">
+              <span className="field__label">Categoría</span>
+              {categories.length > 0 ? (
+                <select className="input" value={draft.category} onChange={(event) => update('category', event.target.value)}>
+                  <option value="">Todas</option>
+                  {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                </select>
+              ) : (
+                <input className="input" value={draft.category} onChange={(event) => update('category', event.target.value)} placeholder="Sesion, Citas…" />
+              )}
+            </label>
+            <label className="field">
+              <span className="field__label">Acción</span>
+              {actions.length > 0 ? (
+                <select className="input" value={draft.action} onChange={(event) => update('action', event.target.value)}>
+                  <option value="">Todas</option>
+                  {filteredActions.map((action) => (
+                    <option key={action.code} value={action.code}>{action.label || action.code}</option>
+                  ))}
+                </select>
+              ) : (
+                <input className="input" value={draft.action} onChange={(event) => update('action', event.target.value)} placeholder="APPOINTMENT_CANCELLED" />
+              )}
+            </label>
+            <label className="field">
+              <span className="field__label">Usuario</span>
+              {users.length > 0 ? (
+                <select className="input" value={draft.user_id} onChange={(event) => update('user_id', event.target.value)}>
+                  <option value="">Todos</option>
+                  {users.map((item) => (
+                    <option key={item.id} value={item.id}>{item.full_name} · {item.email}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  value={draft.user_id}
+                  onChange={(event) => update('user_id', event.target.value.replace(/\D/g, ''))}
+                  placeholder="ID de usuario"
+                />
+              )}
+            </label>
+            <label className="field module-form-grid__wide">
+              <span className="field__label">Buscar</span>
+              <input
+                className="input"
+                type="search"
+                value={draft.q}
+                onChange={(event) => update('q', event.target.value)}
+                placeholder="Detalle, nombre, correo o IP"
+                maxLength={FIELD_LIMITS.searchQuery.max}
+              />
+            </label>
+            {isSuperAdmin && (
+              <label className="field">
+                <span className="field__label">ID de clínica</span>
+                <input className="input" inputMode="numeric" value={draft.clinic_id} onChange={(event) => update('clinic_id', event.target.value.replace(/\D/g, ''))} />
+              </label>
+            )}
+          </div>
+
+          {hasEntityFilter && (
+            <div className="audit-entity-chip">
+              <span>
+                Historial de cambios de {ENTITY_LABELS[applied.entity_type] ?? applied.entity_type}
+                {applied.entity_id ? ` #${applied.entity_id}` : ''}
+              </span>
+              <button type="button" className="link-button" onClick={() => { update('entity_type', ''); update('entity_id', ''); setApplied((current) => ({ ...current, entity_type: '', entity_id: '' })); setOffset(0); }}>
+                Quitar filtro
+              </button>
+            </div>
+          )}
+
+          {filterError && <Alert type="error">{filterError}</Alert>}
+          <div className="form__actions">
+            <button type="button" className="btn btn--secondary" onClick={clearFilters}>Limpiar filtros</button>
+            <button type="submit" className="btn btn--primary" disabled={eventsQuery.loading}>
+              <Icon name="search" size={16} /> Aplicar filtros
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="panel section" aria-labelledby="audit-results-heading">
+        <div className="module-section-heading">
+          <div>
+            <h2 className="panel__title" id="audit-results-heading">Eventos</h2>
+            <p className="module-muted">
+              {total == null
+                ? `${events.length} eventos en esta página`
+                : `${total} eventos · mostrando ${pageStart}–${pageEnd}`}
+            </p>
+          </div>
+        </div>
+
+        {eventsQuery.loading && <LoadingState message="Cargando auditoría…" showSlowNotice={false} />}
+        {!eventsQuery.loading && unavailable && <UnavailableNotice />}
+        {!eventsQuery.loading && eventsQuery.error && !unavailable && (
+          <ErrorState message={eventsQuery.error} onRetry={() => eventsQuery.reload()} title="No se pudo cargar la auditoría" />
         )}
-        {!loading && !error && records.length > 0 && (
+        {!eventsQuery.loading && !eventsQuery.error && events.length === 0 && (
+          <EmptyState icon="audit" title="Sin registros" text="No hay eventos que coincidan con los filtros." />
+        )}
+
+        {!eventsQuery.loading && !eventsQuery.error && events.length > 0 && (
           <div className="table-wrap">
-            <table className="table table--responsive">
+            <table className="table table--responsive audit-table">
               <thead>
                 <tr>
-                  <th scope="col">ID</th>
-                  <th scope="col">ID de usuario</th>
+                  <th scope="col">Fecha y hora</th>
+                  <th scope="col">Usuario</th>
                   <th scope="col">Acción</th>
-                  <th scope="col">Detalle</th>
-                  <th scope="col">Fecha</th>
+                  <th scope="col">Registro</th>
+                  <th scope="col">IP</th>
                 </tr>
               </thead>
               <tbody>
-                {records.map((record) => (
-                  <tr key={record.id}>
-                    <td data-label="ID">{record.id}</td>
-                    <td data-label="ID de usuario">{record.user_id ?? '—'}</td>
+                {events.map((event) => (
+                  <tr
+                    key={event.id}
+                    className={`audit-row ${selectedId === event.id ? 'audit-row--selected' : ''}`.trim()}
+                    tabIndex={0}
+                    aria-expanded={selectedId === event.id}
+                    onClick={() => setSelectedId(selectedId === event.id ? null : event.id)}
+                    onKeyDown={(keyEvent) => {
+                      if (keyEvent.key === 'Enter' || keyEvent.key === ' ') {
+                        keyEvent.preventDefault();
+                        setSelectedId(selectedId === event.id ? null : event.id);
+                      }
+                    }}
+                  >
+                    <td data-label="Fecha y hora" className="cell-nowrap">
+                      {formatBogotaDateTime(event.local_datetime || event.created_at)}
+                    </td>
+                    <td data-label="Usuario">
+                      <span className="audit-user">{event.user_name || event.user_email || `Usuario ${event.user_id ?? '—'}`}</span>
+                      <span className="module-muted">{roleLabel(event.user_role)}</span>
+                    </td>
                     <td data-label="Acción">
-                      <span className="badge badge--info">{record.action}</span>
+                      <span className="badge badge--info">{event.action_label || event.action}</span>
+                      {event.category && <span className="module-muted">{event.category}</span>}
                     </td>
-                    <td data-label="Detalle" className="cell-wrap">
-                      {detailText(record.detail)}
-                    </td>
-                    <td data-label="Fecha" className="cell-nowrap">
-                      {formatDateTime(record.created_at)}
-                    </td>
+                    <td data-label="Registro">{entityLabel(event)}</td>
+                    <td data-label="IP" className="cell-nowrap">{event.ip_address || '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        )}
+
+        <div className="audit-pagination">
+          <button type="button" className="btn btn--secondary btn--sm" onClick={() => setOffset(Math.max(0, offset - AUDIT_PAGE_SIZE))} disabled={!canPrev || eventsQuery.loading}>
+            Anterior
+          </button>
+          <span className="module-muted">Página {Math.floor(offset / AUDIT_PAGE_SIZE) + 1}</span>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={() => setOffset(offset + AUDIT_PAGE_SIZE)} disabled={!canNext || eventsQuery.loading}>
+            Siguiente
+          </button>
+        </div>
+
+        {selected && (
+          <aside className="audit-detail" aria-label="Detalle del evento">
+            <div className="module-section-heading">
+              <h3 className="panel__title">Detalle del evento #{selected.id}</h3>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSelectedId(null)}>Cerrar</button>
+            </div>
+            <dl className="details">
+              <div className="detail"><dt>Acción</dt><dd>{selected.action_label || selected.action} ({selected.action})</dd></div>
+              <div className="detail"><dt>Categoría</dt><dd>{selected.category || '—'}</dd></div>
+              <div className="detail"><dt>Usuario</dt><dd>{selected.user_name || '—'} · {selected.user_email || '—'} · {roleLabel(selected.user_role)}</dd></div>
+              <div className="detail"><dt>Clínica</dt><dd>{selected.clinic_name || selected.clinic_id || '—'}</dd></div>
+              <div className="detail"><dt>Registro</dt><dd>{entityLabel(selected)}</dd></div>
+              <div className="detail"><dt>Cuándo (Bogotá)</dt><dd>{formatBogotaDateTime(selected.local_datetime || selected.created_at)}</dd></div>
+              <div className="detail"><dt>Cuándo (UTC)</dt><dd>{selected.created_at || '—'}</dd></div>
+              <div className="detail"><dt>IP</dt><dd>{selected.ip_address || '—'}</dd></div>
+              <div className="detail"><dt>Navegador</dt><dd className="cell-wrap">{selected.user_agent || '—'}</dd></div>
+              <div className="detail"><dt>Detalle</dt><dd className="cell-wrap"><pre className="audit-detail__json">{detailText(selected.detail)}</pre></dd></div>
+            </dl>
+          </aside>
         )}
       </section>
     </>

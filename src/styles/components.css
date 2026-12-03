@@ -151,6 +151,12 @@
   align-content: start;
 }
 
+fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .field__label {
   font-size: 13px;
   font-weight: 600;
@@ -295,6 +301,7 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
 .combo__option {
   width: 100%;
   padding: 9px 10px;
+  overflow-wrap: anywhere;
   text-align: left;
   background: transparent;
   border: 0;
@@ -430,6 +437,23 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
   color: var(--success);
 }
 
+.checks--days {
+  grid-template-columns: repeat(7, minmax(32px, 40px));
+  margin-top: 6px;
+}
+
+.checks--days .checks__item {
+  justify-content: center;
+  min-height: 34px;
+  padding: 4px 6px;
+  color: var(--slate-700);
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* ---------- Mensajes ---------- */
 .alert {
   display: flex;
@@ -473,6 +497,12 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
   color: var(--info);
   background: var(--info-bg);
   border-color: var(--blue-200);
+}
+
+.alert--warning {
+  color: var(--warning);
+  background: var(--warning-bg);
+  border-color: #fde68a;
 }
 
 .toast-region {
@@ -661,6 +691,7 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
   position: relative;
   width: 100%;
   max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   -webkit-overflow-scrolling: touch;
@@ -674,10 +705,15 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
 
 .table th,
 .table td {
+  min-width: 0;
   padding: 12px 14px;
   text-align: left;
   vertical-align: middle;
   border-bottom: 1px solid var(--border);
+}
+
+.table td {
+  overflow-wrap: anywhere;
 }
 
 .table thead th {
@@ -701,6 +737,7 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
 .table__code {
   display: block;
   margin-top: 2px;
+  overflow-wrap: anywhere;
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0;
@@ -790,120 +827,8 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
   box-shadow: 0 0 0 3px var(--blue-100);
 }
 
-/* ---------- Menú de perfil ---------- */
-.profile {
-  position: relative;
-}
-
-.profile__button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 3px 8px 3px 3px;
-  background: none;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  color: var(--slate-600);
-}
-
-.profile__button:hover,
-.profile__button[aria-expanded='true'] {
-  background: var(--slate-100);
-}
-
-.profile__info {
-  display: grid;
-  justify-items: start;
-  gap: 1px;
-  text-align: left;
-}
-
-.profile__name {
-  max-width: 180px;
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.profile__info .badge {
-  padding: 0 8px;
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-.avatar {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #fff;
-  background: var(--blue-700);
-  border-radius: 50%;
-}
-
-.menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 50;
-  width: min(270px, calc(100vw - 24px));
-  padding: 6px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-.menu__header {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 6px;
-}
-
-.menu__name {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.menu__email {
-  overflow: hidden;
-  font-size: 12.5px;
-  color: var(--text-muted);
-  text-overflow: ellipsis;
-}
-
-.menu__item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  padding: 9px 12px;
-  font-size: 14px;
-  color: var(--slate-700);
-  background: none;
-  border: 0;
-  border-radius: var(--radius-sm);
-  text-align: left;
-}
-
-.menu__item:hover {
-  background: var(--slate-100);
-}
-
-.menu__item--danger {
-  color: var(--danger);
-}
-
-.menu__item--danger:hover {
-  background: var(--danger-bg);
-}
+/* ---------- Menú de perfil (retirado del topbar) ---------- */
+/* La tarjeta de usuario de la barra lateral reemplaza el antiguo menú desplegable. */
 
 /* ---------- Modal ---------- */
 .modal-backdrop {
@@ -924,7 +849,9 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
   width: 100%;
   max-width: 480px;
   max-height: calc(100dvh - 32px);
+  min-width: 0;
   padding: 24px;
+  overflow-x: hidden;
   overflow-y: auto;
   background: var(--surface);
   border-radius: var(--radius-lg);
@@ -940,6 +867,8 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
 .modal__body {
   display: grid;
   gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--slate-700);
 }
 
@@ -979,7 +908,9 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
+  min-width: 0;
   padding: 20px;
+  overflow-wrap: anywhere;
   color: inherit;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1062,10 +993,6 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
 
   .btn--sm {
     min-height: 44px;
-  }
-
-  .profile__info {
-    display: none;
   }
 
   .search {

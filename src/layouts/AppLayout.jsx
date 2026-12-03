@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
+import SubscriptionStatusBanner from '../components/SubscriptionStatusBanner.jsx';
 import { PREVIEW_MODE } from '../config/preview.js';
 import Sidebar from './Sidebar.jsx';
 import Topbar from './Topbar.jsx';
@@ -46,13 +47,14 @@ export default function AppLayout() {
     <div className="app-shell">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onSignOut={handleSignOut} />
       <div className="app-shell__main">
-        <Topbar onMenu={() => setSidebarOpen(true)} onSignOut={handleSignOut} />
+        <Topbar onMenu={() => setSidebarOpen(true)} />
         <main className="content" id="contenido">
           {PREVIEW_MODE && (
             <div className="alert alert--info" role="status">
               Vista previa de solo lectura: no se requiere conexión con el servidor y los cambios no se guardan.
             </div>
           )}
+          {!PREVIEW_MODE && <SubscriptionStatusBanner />}
           <Outlet />
         </main>
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import { Alert, EmptyState, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import { FieldError } from '../../components/FormField.jsx';
@@ -7,7 +8,9 @@ import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { APPOINTMENT_STATUS_ACTIONS } from '../../constants/apiValues.js';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import {
   APPOINTMENT_ORIGINS,
   appointmentStatusLabel,
@@ -20,6 +23,7 @@ import {
 import { listPatients } from '../../services/patientsService.js';
 import { listUsers } from '../../services/usersService.js';
 import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
+import { validateCancellationReason } from '../../utils/validators.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -79,9 +83,11 @@ function StatusBadge({ status }) {
 export default function AppointmentsPage() {
   const toast = useToast();
   const { can, user } = usePermissions();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.APPOINTMENTS_VIEW);
   const canCreate = can(PERMISSIONS.APPOINTMENTS_CREATE);
   const canEdit = can(PERMISSIONS.APPOINTMENTS_EDIT);
+  const canViewAudit = can(PERMISSIONS.AUDIT_VIEW);
   const canListUsers = can(PERMISSIONS.USERS_VIEW);
 
   const [view, setView] = useState('month');
@@ -187,15 +193,19 @@ export default function AppointmentsPage() {
 
   async function handleCreate(event) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || subscriptionReadOnly) return;
     setFormError('');
     setFormFieldErrors({});
-    if (!values.patient_id || !values.dentist_id || !values.scheduled_date || !values.start_time || !values.end_time) {
-      setFormError('Selecciona paciente, odontólogo, fecha, hora de inicio y hora de fin.');
+    if (!values.patient_id || !values.dentist_id || !values.scheduled_date || !values.start_time) {
+      setFormError('Selecciona paciente, odontólogo, fecha y hora de inicio.');
       return;
     }
-    if (values.reason.trim().length < 3) {
-      setFormError('El motivo de consulta debe tener al menos 3 caracteres.');
+    if (values.reason.trim().length < FIELD_LIMITS.appointmentReason.min) {
+      setFormError(`El motivo de consulta debe tener al menos ${FIELD_LIMITS.appointmentReason.min} caracteres.`);
+      return;
+    }
+    if (values.reason.length > FIELD_LIMITS.appointmentReason.max) {
+      setFormError(`El motivo de consulta debe tener máximo ${FIELD_LIMITS.appointmentReason.max} caracteres.`);
       return;
     }
     setSaving(true);
@@ -205,7 +215,8 @@ export default function AppointmentsPage() {
         dentist_id: Number(values.dentist_id),
         scheduled_date: values.scheduled_date,
         start_time: values.start_time,
-        end_time: values.end_time,
+        // Opcional: si no se envía, el backend usa default_appointment_minutes de la clínica.
+        end_time: values.end_time || undefined,
         reason: values.reason.trim(),
         origin: values.origin,
       });
@@ -244,7 +255,7 @@ export default function AppointmentsPage() {
   }
 
   async function confirmDialog() {
-    if (!dialog || dialogSaving) return;
+    if (!dialog || dialogSaving || subscriptionReadOnly) return;
     const { type, appointment } = dialog;
     setDialogSaving(true);
     setDialogError('');
@@ -263,7 +274,13 @@ export default function AppointmentsPage() {
         });
         toast.success('Cita reprogramada.');
       } else if (type === 'cancel') {
-        await cancelAppointment(appointment.id, dialogValues.reason);
+        const cancellationError = validateCancellationReason(dialogValues.reason);
+        if (cancellationError) {
+          setDialogFieldErrors({ cancellation_reason: cancellationError });
+          setDialogSaving(false);
+          return;
+        }
+        await cancelAppointment(appointment.id, dialogValues.reason.trim());
         toast.success('Cita cancelada.');
       } else if (type === 'status') {
         await changeAppointmentStatus(appointment.id, dialogValues.status);
@@ -343,8 +360,9 @@ export default function AppointmentsPage() {
               </label>
               <label className="field">
                 <span className="field__label">Hora de fin</span>
-                <input className="input" type="time" value={values.end_time} onChange={updateForm('end_time')} disabled={saving} required />
+                <input className="input" type="time" value={values.end_time} onChange={updateForm('end_time')} disabled={saving} />
                 <FieldError error={formFieldErrors.end_time} />
+                <span className="field__hint">Opcional. Si la dejas vacía se usa la duración por defecto de la clínica.</span>
               </label>
               <label className="field">
                 <span className="field__label">Origen</span>
@@ -357,13 +375,14 @@ export default function AppointmentsPage() {
               </label>
               <label className="field module-form-grid__wide">
                 <span className="field__label">Motivo de consulta</span>
-                <textarea className="input module-textarea" value={values.reason} onChange={updateForm('reason')} disabled={saving} minLength={3} required />
+                <textarea className="input module-textarea" value={values.reason} onChange={updateForm('reason')} disabled={saving} minLength={FIELD_LIMITS.appointmentReason.min} maxLength={FIELD_LIMITS.appointmentReason.max} required />
+                <span className="field__hint">Entre {FIELD_LIMITS.appointmentReason.min} y {FIELD_LIMITS.appointmentReason.max} caracteres.</span>
                 <FieldError error={formFieldErrors.reason} />
               </label>
             </div>
             <div className="form__actions">
               <button type="button" className="btn btn--secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancelar</button>
-              <button type="submit" className="btn btn--primary" disabled={saving}>
+              <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly}>
                 {saving ? <Spinner size={16} /> : <Icon name="calendar" size={16} />}
                 {saving ? 'Guardando…' : 'Guardar cita'}
               </button>
@@ -492,17 +511,29 @@ export default function AppointmentsPage() {
                     <p className="module-muted">Motivo de cancelación: {appointment.cancellation_reason}</p>
                   )}
                 </div>
-                {canEdit && (
+                {(canEdit || canViewAudit) && (
                   <div className="appointment-card__actions">
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => openDialog('reschedule', appointment)}>
-                      <Icon name="clock" size={15} /> Reprogramar
-                    </button>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => openDialog('status', appointment)}>
-                      <Icon name="refresh" size={15} /> Estado
-                    </button>
-                    <button type="button" className="btn btn--ghost btn--sm" onClick={() => openDialog('cancel', appointment)}>
-                      <Icon name="x" size={15} /> Cancelar
-                    </button>
+                    {canViewAudit && (
+                      <Link
+                        className="btn btn--ghost btn--sm"
+                        to={`/auditoria?entity_type=appointment&entity_id=${encodeURIComponent(appointment.id)}`}
+                      >
+                        <Icon name="audit" size={15} /> Ver historial de cambios
+                      </Link>
+                    )}
+                    {canEdit && (
+                      <>
+                        <button type="button" className="btn btn--ghost btn--sm" onClick={() => openDialog('reschedule', appointment)}>
+                          <Icon name="clock" size={15} /> Reprogramar
+                        </button>
+                        <button type="button" className="btn btn--ghost btn--sm" onClick={() => openDialog('status', appointment)}>
+                          <Icon name="refresh" size={15} /> Estado
+                        </button>
+                        <button type="button" className="btn btn--ghost btn--sm" onClick={() => openDialog('cancel', appointment)}>
+                          <Icon name="x" size={15} /> Cancelar
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
               </li>
@@ -517,7 +548,7 @@ export default function AppointmentsPage() {
         confirmLabel="Guardar nueva fecha"
         loading={dialogSaving}
         error={dialogError}
-        confirmDisabled={!dialogValues.scheduled_date || !dialogValues.start_time || !dialogValues.end_time}
+        confirmDisabled={subscriptionReadOnly || !dialogValues.scheduled_date || !dialogValues.start_time || !dialogValues.end_time}
         onCancel={closeDialog}
         onConfirm={confirmDialog}
       >
@@ -547,15 +578,15 @@ export default function AppointmentsPage() {
         confirmLabel="Cancelar cita"
         loading={dialogSaving}
         error={dialogError}
-        confirmDisabled={dialogValues.reason.trim().length < 3}
+        confirmDisabled={subscriptionReadOnly || dialogValues.reason.trim().length < FIELD_LIMITS.cancellationReason.min}
         onCancel={closeDialog}
         onConfirm={confirmDialog}
       >
         <p>Indica el motivo de cancelación de la cita de <strong>{dialog ? patientName(dialog.appointment.patient_id) : ''}</strong>.</p>
         <label className="field">
           <span className="field__label">Motivo</span>
-          <textarea className="input module-textarea" value={dialogValues.reason} onChange={updateDialog('reason')} disabled={dialogSaving} minLength={3} />
-          <span className="field__hint">Mínimo 3 caracteres.</span>
+          <textarea className="input module-textarea" value={dialogValues.reason} onChange={updateDialog('reason')} disabled={dialogSaving} minLength={FIELD_LIMITS.cancellationReason.min} maxLength={FIELD_LIMITS.cancellationReason.max} />
+          <span className="field__hint">Entre {FIELD_LIMITS.cancellationReason.min} y {FIELD_LIMITS.cancellationReason.max} caracteres.</span>
           <FieldError error={dialogFieldErrors.cancellation_reason} />
         </label>
       </ConfirmDialog>

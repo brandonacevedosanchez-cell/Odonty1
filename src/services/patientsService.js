@@ -20,6 +20,11 @@ import { clampApiListLimit, clampApiListOffset } from '../utils/pagination.js';
  * @property {string|null} blood_type
  * @property {string|null} address
  * @property {string|null} eps
+ * @property {string|null} eps_code
+ * @property {string|null} residence_municipality_code
+ * @property {string|null} occupation
+ * @property {string|null} ethnicity
+ * @property {string|null} disability
  * @property {string|null} guardian_full_name
  * @property {string|null} guardian_document_number
  * @property {string|null} guardian_phone
@@ -53,6 +58,11 @@ export const PATIENT_CLINICAL_FIELDS = Object.freeze([
   'blood_type',
   'address',
   'eps',
+  'eps_code',
+  'residence_municipality_code',
+  'occupation',
+  'ethnicity',
+  'disability',
   'guardian_full_name',
   'guardian_document_number',
   'guardian_phone',

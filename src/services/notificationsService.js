@@ -36,9 +36,16 @@ export const listNotifications = ({ unreadOnly = false, limit = 50, offset = 0 }
     })}`,
   );
 
+/** GET /notifications/unread-count (Bearer). Devuelve { unread }. */
+export const getUnreadNotificationCount = () => request('/notifications/unread-count');
+
 /** PATCH /notifications/{id}/read (Bearer). */
 export const markNotificationRead = (notificationId) =>
   request(`/notifications/${encodeURIComponent(notificationId)}/read`, { method: 'PATCH' });
+
+/** PATCH /notifications/read-all (Bearer). Devuelve { updated }. */
+export const markAllNotificationsRead = () =>
+  request('/notifications/read-all', { method: 'PATCH' });
 
 /** POST /notifications (permiso notifications.create). */
 export const createNotification = (payload) =>

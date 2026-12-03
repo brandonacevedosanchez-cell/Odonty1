@@ -35,7 +35,7 @@ const TITLES = [
   ['/roles', 'Roles y permisos'],
   ['/auditoria', 'Auditoría'],
   ['/clinicas', 'Revisión de clínicas'],
-  ['/configuracion', 'Configuración de la cuenta'],
+  ['/configuracion', 'Configuración'],
   ...CLINICAL_MODULES.map((m) => [m.path, m.label]),
 ];
 

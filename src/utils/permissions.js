@@ -14,6 +14,7 @@ export const PERMISSIONS = Object.freeze({
   USERS_MANAGE_ACTIVE: 'users.manage_active',
   AUDIT_VIEW: 'audit.view',
   CLINICS_REVIEW: 'clinics.review',
+  CLINIC_SETTINGS: 'clinic.settings',
   // Pacientes
   PATIENTS_VIEW: 'patients.view',
   PATIENTS_CREATE: 'patients.create',
@@ -28,8 +29,18 @@ export const PERMISSIONS = Object.freeze({
   // Odontograma
   ODONTOGRAM_VIEW: 'odontogram.view',
   ODONTOGRAM_CREATE: 'odontogram.create',
-  // Facturación (sin endpoints en el catálogo actual)
+  // Facturación y reportes (contrato 25-nov)
   BILLING_VIEW: 'billing.view',
+  BILLING_CREATE: 'billing.create',
+  BILLING_VOID: 'billing.void',
+  BILLING_SETTINGS: 'billing.settings',
+  REPORTS_VIEW: 'reports.view',
+  EXPENSES_MANAGE: 'expenses.manage',
+  // Consentimientos y controles (Ley 1581)
+  CONSENTS_MANAGE: 'consents.manage',
+  CONTROLS_VIEW: 'controls.view',
+  CONTROLS_CREATE: 'controls.create',
+  CONTROLS_EDIT: 'controls.edit',
   // Notificaciones
   NOTIFICATIONS_VIEW: 'notifications.view',
   NOTIFICATIONS_CREATE: 'notifications.create',
@@ -47,6 +58,7 @@ export const PERMISSION_LABELS = {
   [PERMISSIONS.USERS_MANAGE_ACTIVE]: 'Activar/desactivar cuentas',
   [PERMISSIONS.AUDIT_VIEW]: 'Consultar auditoría',
   [PERMISSIONS.CLINICS_REVIEW]: 'Revisar clínicas',
+  [PERMISSIONS.CLINIC_SETTINGS]: 'Configurar la clínica',
   [PERMISSIONS.PATIENTS_VIEW]: 'Consultar pacientes',
   [PERMISSIONS.PATIENTS_CREATE]: 'Registrar pacientes',
   [PERMISSIONS.PATIENTS_EDIT]: 'Editar pacientes',
@@ -58,6 +70,15 @@ export const PERMISSION_LABELS = {
   [PERMISSIONS.ODONTOGRAM_VIEW]: 'Consultar odontograma',
   [PERMISSIONS.ODONTOGRAM_CREATE]: 'Registrar hallazgos del odontograma',
   [PERMISSIONS.BILLING_VIEW]: 'Consultar facturación y pagos',
+  [PERMISSIONS.BILLING_CREATE]: 'Crear facturas y registrar pagos',
+  [PERMISSIONS.BILLING_VOID]: 'Anular facturas',
+  [PERMISSIONS.BILLING_SETTINGS]: 'Configurar la facturación',
+  [PERMISSIONS.REPORTS_VIEW]: 'Consultar reportes',
+  [PERMISSIONS.EXPENSES_MANAGE]: 'Gestionar gastos',
+  [PERMISSIONS.CONSENTS_MANAGE]: 'Gestionar autorizaciones de datos',
+  [PERMISSIONS.CONTROLS_VIEW]: 'Consultar controles',
+  [PERMISSIONS.CONTROLS_CREATE]: 'Crear controles',
+  [PERMISSIONS.CONTROLS_EDIT]: 'Editar controles',
   [PERMISSIONS.NOTIFICATIONS_VIEW]: 'Consultar notificaciones',
   [PERMISSIONS.NOTIFICATIONS_CREATE]: 'Crear notificaciones',
 };
@@ -72,6 +93,8 @@ export const ROLE_PERMISSIONS = {
     PERMISSIONS.USERS_MANAGE_ACTIVE,
     PERMISSIONS.AUDIT_VIEW,
     PERMISSIONS.CLINICS_REVIEW,
+    PERMISSIONS.CLINIC_SETTINGS,
+    PERMISSIONS.BILLING_SETTINGS,
     PERMISSIONS.PATIENTS_VIEW,
     PERMISSIONS.PATIENTS_CREATE,
     PERMISSIONS.PATIENTS_EDIT,
@@ -92,6 +115,9 @@ export const ROLE_PERMISSIONS = {
     PERMISSIONS.USERS_EDIT,
     PERMISSIONS.USERS_MANAGE_ROLE,
     PERMISSIONS.USERS_MANAGE_ACTIVE,
+    PERMISSIONS.AUDIT_VIEW,
+    PERMISSIONS.CLINIC_SETTINGS,
+    PERMISSIONS.BILLING_SETTINGS,
     PERMISSIONS.PATIENTS_VIEW,
     PERMISSIONS.PATIENTS_CREATE,
     PERMISSIONS.PATIENTS_EDIT,
@@ -140,7 +166,7 @@ export const ROLE_DESCRIPTIONS = {
   [ROLES.SUPER_ADMIN]:
     'Todos los permisos: administra usuarios, revisa clínicas, consulta la auditoría y accede a los módulos clínicos de todas las clínicas.',
   [ROLES.ADMIN]:
-    'Administra usuarios de su clínica y accede a pacientes, citas, historia clínica, odontograma, facturación y notificaciones.',
+    'Administra usuarios y la configuración REPS de su clínica, y accede a pacientes, citas, historia clínica, odontograma, facturación y notificaciones.',
   [ROLES.ODONTOLOGO]:
     'Acceso a pacientes, agenda, historia clínica y odontograma. Puede registrar consultas y hallazgos clínicos.',
   [ROLES.RECEPCIONISTA]:
@@ -152,6 +178,9 @@ export const ALL_ROLES = Object.values(ROLES);
 export const roleLabel = (role) => ROLE_LABELS[role] ?? role ?? '—';
 
 export function getPermissions(user) {
+  // GET /auth/me puede devolver permissions[]; es la fuente autoritativa del backend.
+  // Si no viene, se usa la matriz de referencia por rol.
+  if (Array.isArray(user?.permissions)) return user.permissions;
   return ROLE_PERMISSIONS[user?.role_name] ?? [];
 }
 

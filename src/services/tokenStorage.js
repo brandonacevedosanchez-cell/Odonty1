@@ -31,8 +31,12 @@ export function getRefreshToken() {
   return memoryRefreshToken;
 }
 
-/** Guarda el par de tokens; el refresh anterior se sustituye de inmediato (rotación). */
-export function setTokens({ access_token, refresh_token }) {
+/**
+ * Guarda el par de tokens; el refresh anterior se sustituye de inmediato (rotación).
+ * Con la sesión por cookies la respuesta puede no traer tokens: se conserva lo
+ * que ya hubiera y no se rompe la llamada.
+ */
+export function setTokens({ access_token, refresh_token } = {}) {
   if (access_token) accessToken = access_token;
   if (refresh_token) {
     memoryRefreshToken = refresh_token;

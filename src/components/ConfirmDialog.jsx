@@ -11,20 +11,25 @@ export default function ConfirmDialog({
   loading = false,
   confirmDisabled = false,
   error = '',
+  initialFocusRef = null,
   onConfirm,
   onCancel,
 }) {
   const titleId = useId();
   const cancelRef = useRef(null);
   const previousFocus = useRef(null);
+  const loadingRef = useRef(loading);
+  const onCancelRef = useRef(onCancel);
+  loadingRef.current = loading;
+  onCancelRef.current = onCancel;
 
   useEffect(() => {
     if (!open) return undefined;
     previousFocus.current = document.activeElement;
-    cancelRef.current?.focus();
+    (initialFocusRef?.current ?? cancelRef.current)?.focus();
 
     const onKeyDown = (event) => {
-      if (event.key === 'Escape' && !loading) onCancel();
+      if (event.key === 'Escape' && !loadingRef.current) onCancelRef.current();
     };
     document.addEventListener('keydown', onKeyDown);
     document.body.style.overflow = 'hidden';
@@ -34,7 +39,7 @@ export default function ConfirmDialog({
       document.body.style.overflow = '';
       previousFocus.current?.focus?.();
     };
-  }, [open, loading, onCancel]);
+  }, [open, initialFocusRef]);
 
   if (!open) return null;
 

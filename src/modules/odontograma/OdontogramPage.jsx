@@ -1,20 +1,26 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, EmptyState, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import { FieldError } from '../../components/FormField.jsx';
+import ClarificationDialog from '../../components/ClarificationDialog.jsx';
+import ClarificationsList from '../../components/ClarificationsList.jsx';
 import Icon from '../../components/Icon.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
-import { listAppointments } from '../../services/appointmentsService.js';
+import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
+import { appointmentStatusLabel, listAppointments } from '../../services/appointmentsService.js';
 import {
+  createOdontogramClarification,
   createOdontogramEntry,
   getOdontogramCatalogs,
   getCurrentOdontogram,
   getOdontogramHistory,
 } from '../../services/odontogramService.js';
 import { listPatients } from '../../services/patientsService.js';
-import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
+import { evaluateRegistrationWindow } from '../../utils/appointmentWindow.js';
+import { getErrorMessage, getFieldErrors, getFormErrorMessage } from '../../utils/errors.js';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import { formatDateTime } from '../../utils/format.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 import PatientAlertsBanner from '../pacientes/PatientAlertsBanner.jsx';
@@ -55,6 +61,7 @@ function ToothButton({ number, arch, dentition, selected, hasFinding, onSelect }
 export default function OdontogramPage() {
   const toast = useToast();
   const { can } = usePermissions();
+  const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.ODONTOGRAM_VIEW);
   const canCreate = can(PERMISSIONS.ODONTOGRAM_CREATE);
 
@@ -70,6 +77,10 @@ export default function OdontogramPage() {
   const [formError, setFormError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [entryOverrides, setEntryOverrides] = useState({});
+  const [clarificationTarget, setClarificationTarget] = useState(null);
+  const [clarificationSaving, setClarificationSaving] = useState(false);
+  const [clarificationError, setClarificationError] = useState('');
   const toothSelection = useToothSelection();
 
   useEffect(() => {
@@ -116,6 +127,14 @@ export default function OdontogramPage() {
     () => (Array.isArray(appointmentsQuery.data) ? appointmentsQuery.data : []),
     [appointmentsQuery.data],
   );
+  const selectedAppointment = useMemo(
+    () => appointments.find((appointment) => String(appointment.id) === String(values.appointment_id)) ?? null,
+    [appointments, values.appointment_id],
+  );
+  const registrationWindow = useMemo(
+    () => (selectedAppointment ? evaluateRegistrationWindow(selectedAppointment) : null),
+    [selectedAppointment],
+  );
 
   const odontogramCatalogsQuery = useAsync(
     () => loadOdontogramCatalogs(getOdontogramCatalogs),
@@ -142,6 +161,8 @@ export default function OdontogramPage() {
     setFormOpen(false);
     setValues(EMPTY_ODONTOGRAM_FORM);
     setFormError('');
+    setEntryOverrides({});
+    setClarificationTarget(null);
   }
 
   function selectTooth(number) {
@@ -153,7 +174,7 @@ export default function OdontogramPage() {
 
   async function handleCreate(event) {
     event.preventDefault();
-    if (!selectedPatient || !selectedTooth || saving) return;
+    if (!selectedPatient || !selectedTooth || saving || subscriptionReadOnly) return;
     setFormError('');
     setFieldErrors({});
     const surfaces = toothSelection.selections[selectedTooth]?.surfaces ?? [];
@@ -166,6 +187,11 @@ export default function OdontogramPage() {
       setFieldErrors({ appointment_id: 'Selecciona la cita asociada al hallazgo.' });
       return;
     }
+    const windowState = selectedAppointment ? evaluateRegistrationWindow(selectedAppointment) : null;
+    if (windowState && !windowState.allowed) {
+      setFormError(windowState.reason);
+      return;
+    }
     const selectionError = validateOdontogramSelection(values);
     if (selectionError) {
       setFieldErrors({ procedure_code: selectionError });
@@ -174,6 +200,10 @@ export default function OdontogramPage() {
     const cupsError = validateOdontogramCups(values);
     if (cupsError) {
       setFieldErrors({ cups_code: cupsError });
+      return;
+    }
+    if (String(values.notes ?? '').length > FIELD_LIMITS.odontogramNotes.max) {
+      setFieldErrors({ notes: `Las notas deben tener máximo ${FIELD_LIMITS.odontogramNotes.max} caracteres.` });
       return;
     }
     setSaving(true);
@@ -195,11 +225,54 @@ export default function OdontogramPage() {
     } catch (error) {
       const validationErrors = getFieldErrors(error);
       setFieldErrors(validationErrors);
-      setFormError(Object.keys(validationErrors).length ? '' : getErrorMessage(error));
+      setFormError(
+        error?.status === 400 && typeof error.detail === 'string'
+          ? error.detail
+          : Object.keys(validationErrors).length ? '' : getFormErrorMessage(error),
+      );
     } finally {
       setSaving(false);
     }
   }
+
+  function openClarification(entry) {
+    setClarificationTarget(entry);
+    setClarificationError('');
+  }
+
+  function closeClarification() {
+    if (clarificationSaving) return;
+    setClarificationTarget(null);
+    setClarificationError('');
+  }
+
+  async function handleCreateClarification(text) {
+    if (!clarificationTarget || subscriptionReadOnly) return;
+    setClarificationSaving(true);
+    setClarificationError('');
+    try {
+      const updated = await createOdontogramClarification(clarificationTarget.id, text);
+      if (!updated || typeof updated !== 'object' || !updated.id || !Array.isArray(updated.clarifications)) {
+        setClarificationError('El servidor no devolvió el registro del odontograma actualizado con sus notas aclaratorias.');
+        return;
+      }
+      const saved = updated;
+      setEntryOverrides((current) => ({ ...current, [saved.id]: saved }));
+      setClarificationTarget(null);
+      toast.success('Nota aclaratoria agregada.');
+    } catch (error) {
+      setClarificationError(getErrorMessage(error));
+    } finally {
+      setClarificationSaving(false);
+    }
+  }
+
+  const clarificationSuggestion = canCreate && (
+    Boolean(registrationWindow?.suggestsClarification) || /nota aclaratoria/i.test(formError)
+  );
+  const suggestionEntry = clarificationSuggestion
+    ? [...history, ...currentEntries].find((entry) => String(entry.appointment_id) === String(values.appointment_id)) ?? null
+    : null;
 
   return (
     <>
@@ -223,6 +296,7 @@ export default function OdontogramPage() {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Nombre, correo o documento"
               aria-label="Buscar paciente para el odontograma"
+              maxLength={FIELD_LIMITS.searchQuery.max}
             />
           </label>
         </div>
@@ -245,8 +319,10 @@ export default function OdontogramPage() {
                   aria-pressed={selectedPatient?.id === patient.id}
                 >
                   <span className="result-item__main">
-                    <strong>{patient.full_name}</strong>
-                    <span className="module-muted">{patient.document_number || patient.email || 'Sin documento'}</span>
+                    <strong title={patient.full_name}>{patient.full_name}</strong>
+                    <span className="module-muted" title={patient.document_number || patient.email || 'Sin documento'}>
+                      {patient.document_number || patient.email || 'Sin documento'}
+                    </span>
                   </span>
                   <Icon name="arrow-right" size={16} />
                 </button>
@@ -349,28 +425,43 @@ export default function OdontogramPage() {
               {!historyQuery.loading && !historyQuery.error && history.length > 0 && (
                 <>
                   <ul className="record-list">
-                    {history.map((entry) => (
-                      <li className="record-card" key={entry.id}>
-                        <div className="record-card__head record-card__head--static">
-                          <span>
-                            <strong>Pieza {entry.tooth_fdi} · {surfaceLabels[entry.surface] ?? entry.surface ?? 'Diente completo'}</strong>
-                            <span className="module-muted">
-                              {' '}· {entry.condition_name || entry.condition_code || '—'}
-                              {(entry.procedure_code || entry.procedure_name) && (
-                                <> · <CupsCodeLabel code={entry.procedure_code} name={entry.procedure_name} /></>
+                    {history.map((entry) => {
+                      const currentEntry = entryOverrides[entry.id] ?? entry;
+                      return (
+                        <li className="record-card" key={entry.id}>
+                          <div className="record-card__head record-card__head--static">
+                            <span>
+                              <strong>Pieza {currentEntry.tooth_fdi} · {surfaceLabels[currentEntry.surface] ?? currentEntry.surface ?? 'Diente completo'}</strong>
+                              <span className="module-muted">
+                                {' '}· {currentEntry.condition_name || currentEntry.condition_code || '—'}
+                                {(currentEntry.procedure_code || currentEntry.procedure_name) && (
+                                  <> · <CupsCodeLabel code={currentEntry.procedure_code} name={currentEntry.procedure_name} /></>
+                                )}
+                              </span>
+                              {(currentEntry.cups_code || currentEntry.cups_name) && (
+                                <span className="odontogram-cups">
+                                  CUPS {currentEntry.cups_code || '—'}{currentEntry.cups_name ? ` · ${currentEntry.cups_name}` : ''}
+                                </span>
                               )}
                             </span>
-                            {(entry.cups_code || entry.cups_name) && (
-                              <span className="odontogram-cups">
-                                CUPS {entry.cups_code || '—'}{entry.cups_name ? ` · ${entry.cups_name}` : ''}
-                              </span>
-                            )}
-                          </span>
-                          <span className="module-muted">{formatDateTime(entry.created_at)}</span>
-                        </div>
-                        {entry.notes && <p className="record-card__note">{entry.notes}</p>}
-                      </li>
-                    ))}
+                            <span className="module-muted">{formatDateTime(currentEntry.created_at)}</span>
+                          </div>
+                          {canCreate && (
+                            <div className="record-card__actions">
+                              <button
+                                type="button"
+                                className="btn btn--ghost btn--sm"
+                                onClick={() => openClarification(currentEntry)}
+                              >
+                                <Icon name="file-text" size={15} /> Nota aclaratoria
+                              </button>
+                            </div>
+                          )}
+                          {currentEntry.notes && <p className="record-card__note">{currentEntry.notes}</p>}
+                          <ClarificationsList clarifications={currentEntry.clarifications} />
+                        </li>
+                      );
+                    })}
                   </ul>
                   <div className="pagination" role="navigation" aria-label="Paginación del odontograma">
                     <span className="pagination__info">{historyTotal > 0 ? `${historyOffset + 1}–${Math.min(historyOffset + HISTORY_LIMIT, historyTotal)} de ${historyTotal}` : '0 registros'}</span>
@@ -457,11 +548,11 @@ export default function OdontogramPage() {
                           {formError && <Alert type="error">{formError}</Alert>}
                           <label className="field">
                             <span className="field__label">Cita asociada</span>
-                            <select className="input" value={values.appointment_id} onChange={(event) => { setValues((v) => ({ ...v, appointment_id: event.target.value })); setFieldErrors((current) => ({ ...current, appointment_id: '' })); }} disabled={saving} required>
+                            <select className="input" value={values.appointment_id} onChange={(event) => { setValues((v) => ({ ...v, appointment_id: event.target.value })); setFieldErrors((current) => ({ ...current, appointment_id: '' })); setFormError(''); }} disabled={saving} required>
                               <option value="">Selecciona una cita</option>
                               {appointments.map((appointment) => (
                                 <option key={appointment.id} value={appointment.id}>
-                                  {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)}
+                                  {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)} · {appointmentStatusLabel(appointment.status)}
                                 </option>
                               ))}
                             </select>
@@ -470,6 +561,26 @@ export default function OdontogramPage() {
                               <span className="field__hint">El paciente no tiene citas activas.</span>
                             )}
                           </label>
+                          {registrationWindow && !registrationWindow.allowed && (
+                            <Alert type="warning">{registrationWindow.reason}</Alert>
+                          )}
+                          {clarificationSuggestion && (
+                            <div className="form__suggestion">
+                              {suggestionEntry ? (
+                                <button
+                                  type="button"
+                                  className="btn btn--secondary btn--sm"
+                                  onClick={() => openClarification(entryOverrides[suggestionEntry.id] ?? suggestionEntry)}
+                                >
+                                  <Icon name="file-text" size={15} /> Agregar nota aclaratoria
+                                </button>
+                              ) : (
+                                <span className="field__hint">
+                                  Puedes agregar una nota aclaratoria desde el registro correspondiente en el historial.
+                                </span>
+                              )}
+                            </div>
+                          )}
                           {odontogramCatalogsQuery.loading && (
                             <span className="field__hint" role="status">Cargando hallazgos y procedimientos…</span>
                           )}
@@ -537,10 +648,10 @@ export default function OdontogramPage() {
                           )}
                           <label className="field">
                             <span className="field__label">Notas</span>
-                            <textarea className="input module-textarea" value={values.notes} onChange={(event) => { setValues((v) => ({ ...v, notes: event.target.value })); setFieldErrors((current) => ({ ...current, notes: '' })); }} disabled={saving} maxLength={500} />
+                            <textarea className="input module-textarea" value={values.notes} onChange={(event) => { setValues((v) => ({ ...v, notes: event.target.value })); setFieldErrors((current) => ({ ...current, notes: '' })); }} disabled={saving} maxLength={FIELD_LIMITS.odontogramNotes.max} />
                             <FieldError error={fieldErrors.notes} />
                           </label>
-                          <button type="submit" className="btn btn--primary" disabled={saving}>
+                          <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly || Boolean(registrationWindow && !registrationWindow.allowed)}>
                             {saving ? <Spinner size={16} /> : <Icon name="tooth" size={16} />}
                             {saving ? 'Guardando…' : 'Guardar hallazgo'}
                           </button>
@@ -554,6 +665,18 @@ export default function OdontogramPage() {
           </aside>
         </div>
       )}
+
+      <ClarificationDialog
+        open={Boolean(clarificationTarget)}
+        recordLabel={clarificationTarget
+          ? `Pieza ${clarificationTarget.tooth_fdi} · ${clarificationTarget.surface || 'Diente completo'}`
+          : ''}
+        loading={clarificationSaving}
+        confirmDisabled={subscriptionReadOnly}
+        error={clarificationError}
+        onCancel={closeClarification}
+        onSubmit={handleCreateClarification}
+      />
     </>
   );
 }

@@ -1,8 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { setAuthHandlers } from '../services/apiClient.js';
 import * as authService from '../services/authService.js';
+import { getSubscriptionStatus } from '../services/subscriptionsService.js';
+import { hasSessionCookie } from '../services/cookies.js';
 import { getRefreshToken, clearTokens } from '../services/tokenStorage.js';
 import { PREVIEW_MODE, PREVIEW_USER } from '../config/preview.js';
+import { getErrorMessage } from '../utils/errors.js';
 import { useToast } from './ToastContext.jsx';
 
 const AuthContext = createContext(null);
@@ -19,14 +22,65 @@ export function AuthProvider({ children }) {
   const [status, setStatus] = useState(PREVIEW_MODE ? 'authenticated' : 'loading');
   const [mfaToken, setMfaToken] = useState(null);
   const [initError, setInitError] = useState(null);
+  const [subscription, setSubscription] = useState(null);
+  const [subscriptionLoading, setSubscriptionLoading] = useState(false);
+  const [subscriptionError, setSubscriptionError] = useState('');
   const userRef = useRef(null);
   userRef.current = user;
+  const subscriptionNoticeShown = useRef(false);
+  const subscriptionRequestId = useRef(0);
 
   const resetSession = useCallback(() => {
+    subscriptionRequestId.current += 1;
     setUser(null);
     setMfaToken(null);
     setStatus('unauthenticated');
+    setSubscription(null);
+    setSubscriptionLoading(false);
+    setSubscriptionError('');
+    subscriptionNoticeShown.current = false;
   }, []);
+
+  const refreshSubscription = useCallback(async () => {
+    const requestId = ++subscriptionRequestId.current;
+    setSubscriptionLoading(true);
+    try {
+      const current = await getSubscriptionStatus();
+      if (!current || typeof current !== 'object') {
+        throw new Error('El servidor no devolvió el estado de la suscripción.');
+      }
+      if (requestId === subscriptionRequestId.current) {
+        setSubscription(current);
+        setSubscriptionError('');
+      }
+      return current;
+    } catch (error) {
+      if (requestId === subscriptionRequestId.current) setSubscriptionError(getErrorMessage(error));
+      throw error;
+    } finally {
+      if (requestId === subscriptionRequestId.current) setSubscriptionLoading(false);
+    }
+  }, []);
+
+  const handleSubscriptionReadOnly = useCallback((detail) => {
+    const message = typeof detail?.message === 'string' && detail.message
+      ? detail.message
+      : typeof detail === 'string' && detail
+        ? detail
+        : 'La suscripción de la clínica está vencida. El acceso queda en solo lectura.';
+    setSubscription((current) => ({
+      ...current,
+      read_only: true,
+      status: 'solo_lectura',
+      message,
+    }));
+    setSubscriptionError('');
+    if (!subscriptionNoticeShown.current) {
+      subscriptionNoticeShown.current = true;
+      toast.error(message);
+    }
+    refreshSubscription().catch(() => {});
+  }, [refreshSubscription, toast]);
 
   // Reacciones globales de la capa HTTP.
   useEffect(() => {
@@ -39,16 +93,23 @@ export function AuthProvider({ children }) {
       onPasswordChangeRequired: () => {
         setUser((current) => (current ? { ...current, must_change_password: true } : current));
       },
+      // 402 SUBSCRIPTION_READ_ONLY: aviso global una sola vez por carga de la app.
+      onSubscriptionReadOnly: handleSubscriptionReadOnly,
     });
-  }, [resetSession, toast]);
+  }, [handleSubscriptionReadOnly, resetSession, toast]);
+
+  const loadSubscriptionInBackground = useCallback(() => {
+    refreshSubscription().catch(() => {});
+  }, [refreshSubscription]);
 
   const loadUser = useCallback(async () => {
     const me = await authService.fetchMe();
     setUser(me);
     setMfaToken(null);
     setStatus('authenticated');
+    loadSubscriptionInBackground();
     return me;
-  }, []);
+  }, [loadSubscriptionInBackground]);
 
   const bootstrap = useCallback(async () => {
     setInitError(null);
@@ -57,7 +118,9 @@ export function AuthProvider({ children }) {
       setStatus('authenticated');
       return;
     }
-    if (!getRefreshToken()) {
+    // Restaura la sesión si hay cookies del contrato nuevo o, durante la migración,
+    // un refresh token local (modo Bearer anterior).
+    if (!getRefreshToken() && !hasSessionCookie()) {
       setStatus('unauthenticated');
       return;
     }
@@ -134,6 +197,11 @@ export function AuthProvider({ children }) {
       user,
       status,
       initError,
+      subscription,
+      subscriptionLoading,
+      subscriptionError,
+      subscriptionReadOnly: Boolean(subscription?.read_only || subscription?.status === 'solo_lectura'),
+      refreshSubscription,
       mfaToken,
       isAuthenticated: status === 'authenticated' && Boolean(user),
       signIn,
@@ -144,7 +212,23 @@ export function AuthProvider({ children }) {
       retryBootstrap: bootstrap,
       refreshUser: loadUser,
     }),
-    [user, status, initError, mfaToken, signIn, completeMfa, cancelMfa, signOut, updatePassword, bootstrap, loadUser],
+    [
+      user,
+      status,
+      initError,
+      subscription,
+      subscriptionLoading,
+      subscriptionError,
+      refreshSubscription,
+      mfaToken,
+      signIn,
+      completeMfa,
+      cancelMfa,
+      signOut,
+      updatePassword,
+      bootstrap,
+      loadUser,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AuthShell from '../../components/AuthShell.jsx';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import { Alert, Spinner } from '../../components/Feedback.jsx';
 import { PasswordField, TextField } from '../../components/FormField.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -156,6 +157,7 @@ export default function RegisterClinicPage() {
                 onChange={updateValue('clinic_name')}
                 onBlur={() => setTouched((current) => ({ ...current, clinic_name: true }))}
                 error={showError('clinic_name')}
+                maxLength={FIELD_LIMITS.clinicName.max}
                 disabled={submitting}
               />
             </div>
@@ -166,6 +168,7 @@ export default function RegisterClinicPage() {
               onBlur={() => setTouched((current) => ({ ...current, nit: true }))}
               error={showError('nit')}
               inputMode="numeric"
+              maxLength={FIELD_LIMITS.clinicNit.max}
               disabled={submitting}
             />
             <TextField
@@ -175,7 +178,7 @@ export default function RegisterClinicPage() {
               onBlur={() => setTouched((current) => ({ ...current, nit_dv: true }))}
               error={showError('nit_dv')}
               inputMode="numeric"
-              maxLength={1}
+              maxLength={FIELD_LIMITS.clinicNitDv.max}
               hint={suggestedDv ? `Sugerencia según módulo 11: ${suggestedDv}. El servidor lo validará.` : 'Se calcula al ingresar un NIT numérico.'}
               disabled={submitting}
             />
@@ -205,7 +208,7 @@ export default function RegisterClinicPage() {
               onChange={updateValue('email')}
               onBlur={() => setTouched((current) => ({ ...current, email: true }))}
               error={showError('email')}
-              maxLength={255}
+              maxLength={FIELD_LIMITS.email.max}
               autoComplete="email"
               disabled={submitting}
             />
@@ -216,6 +219,7 @@ export default function RegisterClinicPage() {
               onBlur={() => setTouched((current) => ({ ...current, full_name: true }))}
               error={showError('full_name')}
               autoComplete="name"
+              maxLength={FIELD_LIMITS.fullName.max}
               disabled={submitting}
             />
             <TextField
@@ -225,7 +229,7 @@ export default function RegisterClinicPage() {
               onBlur={() => setTouched((current) => ({ ...current, document_number: true }))}
               error={showError('document_number')}
               inputMode="numeric"
-              maxLength={10}
+              maxLength={FIELD_LIMITS.clinicAdminDocumentNumber.max}
               disabled={submitting}
             />
             <TextField
@@ -235,7 +239,7 @@ export default function RegisterClinicPage() {
               onBlur={() => setTouched((current) => ({ ...current, phone_number: true }))}
               error={showError('phone_number')}
               inputMode="numeric"
-              maxLength={10}
+              maxLength={FIELD_LIMITS.clinicAdminPhoneNumber.max}
               hint="10 dígitos, sin prefijo."
               disabled={submitting}
             />
@@ -248,6 +252,7 @@ export default function RegisterClinicPage() {
                 error={showError('password')}
                 autoComplete="new-password"
                 hint="Mínimo 8 caracteres, con mayúscula, minúscula, número y símbolo."
+                maxLength={FIELD_LIMITS.password.max}
                 disabled={submitting}
               />
             </div>

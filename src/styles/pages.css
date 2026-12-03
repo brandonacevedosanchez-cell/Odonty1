@@ -83,12 +83,18 @@
 }
 
 
+/* Tarjeta base reutilizable (paneles actuales y tablero de Inicio). */
+.panel,
+.surface-card {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--card-border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
+}
+
 .panel {
   padding: 20px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-sm);
 }
 
 .panel--narrow {
@@ -203,8 +209,10 @@
 }
 
 .detail dd {
+  min-width: 0;
   font-weight: 500;
   word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* Roles */
@@ -391,7 +399,7 @@
 }
 
 
-/* ---------- Autenticación en dos pasos ---------- */
+/* ---------- Autenticaciï¿½n en dos pasos ---------- */
 .mfa-panel {
   display: grid;
   justify-items: start;
@@ -457,4 +465,199 @@
   .mfa-setup {
     grid-template-columns: 240px minmax(0, 1fr);
   }
+}
+
+/* ---------- Configuraciï¿½n por pestaï¿½as ---------- */
+.settings-tabs {
+  margin-bottom: 16px;
+}
+
+.settings-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.backup-codes {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  margin-top: 14px;
+  background: var(--slate-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.backup-codes__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.backup-codes__grid code {
+  padding: 10px 12px;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: var(--slate-900);
+  background: var(--surface);
+  border: 1px dashed var(--slate-300);
+  border-radius: var(--radius-sm);
+}
+
+.backup-status {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 14px 0;
+}
+
+.backup-status__low {
+  color: var(--warning-700, #b45309);
+  font-weight: 600;
+}
+
+.backup-generate {
+  max-width: 460px;
+  margin: 8px 0 16px;
+  padding: 16px;
+  background: var(--slate-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.session-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.session-item__device {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.clinic-logo-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 12px 0 18px;
+}
+
+.clinic-logo {
+  display: inline-grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.clinic-logo--empty {
+  color: var(--text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.clinic-readonly {
+  margin-bottom: 4px;
+}
+
+.policy-current__text {
+  max-height: 320px;
+  overflow: auto;
+  padding: 14px;
+  white-space: pre-wrap;
+  color: var(--slate-800);
+  background: var(--slate-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* ---------- Auditorï¿½a ---------- */
+.audit-filters {
+  margin-bottom: 12px;
+}
+
+.audit-row {
+  cursor: pointer;
+}
+
+.audit-row:hover,
+.audit-row:focus-visible {
+  background: var(--slate-50);
+}
+
+.audit-row--selected {
+  background: var(--blue-50);
+}
+
+.audit-user {
+  display: block;
+  font-weight: 600;
+}
+
+.audit-table .module-muted {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.audit-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.audit-detail {
+  min-width: 0;
+  margin-top: 20px;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  background: var(--slate-50);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.audit-detail__json {
+  max-height: 24rem;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+}
+
+.audit-entity-chip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  margin: 6px 0 12px;
+  color: var(--blue-800);
+  background: var(--blue-50);
+  border-radius: var(--radius-sm);
 }

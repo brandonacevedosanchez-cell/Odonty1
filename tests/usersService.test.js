@@ -69,3 +69,25 @@ test('listado usa limit 50 por defecto y no acepta offset negativo', async () =>
   assert.equal(calls[0].search.get('limit'), '50');
   assert.equal(calls[0].search.get('offset'), '0');
 });
+
+test('ReTHUS se envía solo cuando se informa para un odontólogo', async () => {
+  await createUser({
+    email: 'dentista@example.com',
+    document_number: '54321',
+    full_name: 'Odontóloga Prueba',
+    phone_number: '3001234567',
+    role: 'odontologo',
+    professional_registry: 'AB12-34',
+  });
+  await createUser({
+    email: 'dentista2@example.com',
+    document_number: '54322',
+    full_name: 'Odontólogo Sin Registro',
+    phone_number: '3001234568',
+    role: 'odontologo',
+    professional_registry: '',
+  });
+  await updateUser(9, { professional_registry: 'RT-1234' });
+
+  assert.deepEqual(calls.map((call) => call.body.professional_registry), ['AB12-34', undefined, 'RT-1234']);
+});

@@ -14,6 +14,7 @@ import {
   validatePhone,
   validateOtp,
 } from '../src/utils/validators.js';
+import { FIELD_LIMITS } from '../src/constants/fieldLimits.js';
 
 test('nombre: 3 a 150 caracteres', () => {
   assert.ok(validateFullName('ab'));
@@ -28,12 +29,18 @@ test('correo', () => {
   assert.ok(validateEmail(`a@${'b'.repeat(252)}.co`));
 });
 
-test('documento: solo dígitos, 5 a 10', () => {
-  assert.ok(validateDocument('1234'));
-  assert.ok(validateDocument('12345678901'));
-  assert.ok(validateDocument('12a45'));
-  assert.equal(validateDocument('12345'), '');
-  assert.equal(validateDocument('1234567890'), '');
+test('el correo del paciente usa un tope UI y permite conservar valores antiguos más largos', () => {
+  const savedEmail = `a@${'b'.repeat(255)}.co`;
+  assert.ok(validateEmail(savedEmail, FIELD_LIMITS.patientEmail));
+  assert.equal(validateEmail(savedEmail, FIELD_LIMITS.patientEmail, savedEmail), '');
+  assert.ok(validateEmail(`${savedEmail}x`, FIELD_LIMITS.patientEmail, savedEmail));
+});
+
+test('documento de usuario: requerido y hasta 20 caracteres', () => {
+  assert.ok(validateDocument(''));
+  assert.equal(validateDocument('A-123'), '');
+  assert.equal(validateDocument('x'.repeat(20)), '');
+  assert.ok(validateDocument('x'.repeat(21)));
 });
 
 test('documento de paciente: PatientRegisterIn exige 6 a 10 dígitos', () => {
@@ -89,4 +96,7 @@ test('texto opcional respeta el máximo del contrato', () => {
   assert.equal(validateOptionalText('', 1000, 'Las alergias'), '');
   assert.equal(validateOptionalText('x'.repeat(1000), 1000, 'Las alergias'), '');
   assert.ok(validateOptionalText('x'.repeat(1001), 1000, 'Las alergias'));
+  const savedValue = 'x'.repeat(1001);
+  assert.equal(validateOptionalText(savedValue, { max: 1000 }, 'Las alergias', savedValue), '');
+  assert.ok(validateOptionalText(`${savedValue}x`, { max: 1000 }, 'Las alergias', savedValue));
 });
