@@ -25,6 +25,7 @@ import {
 import { listPatients } from '../../services/patientsService.js';
 import { listUsers } from '../../services/usersService.js';
 import { appointmentListParams, isOdontologo } from '../../utils/appointmentScope.js';
+import { normalizeAppointmentFormLists } from '../../utils/appointmentForm.js';
 import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { validateCancellationReason } from '../../utils/validators.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
@@ -128,10 +129,20 @@ export default function AppointmentsPage() {
   // se ofrecen los odontólogos ya presentes en la agenda y el usuario actual.
   const dentistsQuery = useAsync(() => listUsers({ role: 'odontologo', limit: 100 }), { enabled: canView && canListUsers });
 
-  const appointments = Array.isArray(appointmentsQuery.data) ? appointmentsQuery.data : [];
-  const patients = Array.isArray(patientsQuery.data?.data) ? patientsQuery.data.data : [];
+  const formLists = useMemo(
+    () => normalizeAppointmentFormLists({
+      appointments: appointmentsQuery.data,
+      patients: patientsQuery.data?.data,
+      dentists: dentistsQuery.data?.data,
+      origins: APPOINTMENT_ORIGINS,
+    }),
+    [appointmentsQuery.data, patientsQuery.data, dentistsQuery.data],
+  );
+  const appointments = formLists.appointments;
+  const patients = formLists.patients;
+  const appointmentOrigins = formLists.origins;
   const dentists = useMemo(() => {
-    const fromUsers = Array.isArray(dentistsQuery.data?.data) ? dentistsQuery.data.data : [];
+    const fromUsers = formLists.dentists;
     const found = new Map(fromUsers.map((dentist) => [String(dentist.id), dentist]));
     appointments.forEach((appointment) => {
       const id = appointment?.dentist_id;
@@ -142,7 +153,7 @@ export default function AppointmentsPage() {
       found.set(String(user.id), { id: user.id, full_name: user.full_name });
     }
     return [...found.values()];
-  }, [dentistsQuery.data, appointments, user?.id, user?.role_name, user?.full_name]);
+  }, [formLists.dentists, appointments, user?.id, user?.role_name, user?.full_name]);
 
   const patientName = (id) => patients.find((patient) => String(patient.id) === String(id))?.full_name ?? `Paciente #${id ?? '—'}`;
   const dentistName = (id) => dentists.find((dentist) => String(dentist.id) === String(id))?.full_name ?? `Odontólogo #${id ?? '—'}`;
@@ -351,6 +362,35 @@ export default function AppointmentsPage() {
 
           <form onSubmit={handleCreate} className="form form--spaced">
             {formError && <Alert type="error">{formError}</Alert>}
+            {patientsQuery.loading && <p className="module-muted" role="status">Cargando pacientes…</p>}
+            {patientsQuery.error && (
+              <Alert type="error">
+                No se pudieron cargar los pacientes. {patientsQuery.error}
+                <button type="button" className="btn btn--secondary btn--sm" onClick={() => patientsQuery.reload()}>
+                  Reintentar
+                </button>
+              </Alert>
+            )}
+            {dentistsQuery.loading && <p className="module-muted" role="status">Cargando odontólogos…</p>}
+            {dentistsQuery.error && (
+              <Alert type="error">
+                No se pudieron cargar los odontólogos. {dentistsQuery.error}
+                <button type="button" className="btn btn--secondary btn--sm" onClick={() => dentistsQuery.reload()}>
+                  Reintentar
+                </button>
+              </Alert>
+            )}
+            {appointmentsQuery.loading && dentists.length === 0 && (
+              <p className="module-muted" role="status">Cargando la agenda para encontrar odontólogos…</p>
+            )}
+            {appointmentsQuery.error && dentists.length === 0 && (
+              <Alert type="error">
+                No se pudo cargar la agenda para encontrar odontólogos. {appointmentsQuery.error}
+                <button type="button" className="btn btn--secondary btn--sm" onClick={() => appointmentsQuery.reload()}>
+                  Reintentar
+                </button>
+              </Alert>
+            )}
             <div className="module-form-grid">
               <label className="field">
                 <span className="field__label">Paciente</span>
@@ -393,9 +433,9 @@ export default function AppointmentsPage() {
               <label className="field">
                 <span className="field__label">Origen</span>
                 <select className="input" value={values.origin} onChange={updateForm('origin')} disabled={saving}>
-                  {APPOINTMENT_ORIGINS.map((origin) => (
-                    <option key={origin} value={origin}>
-                      {origin === 'whatsapp' ? 'WhatsApp' : `${origin.charAt(0).toUpperCase()}${origin.slice(1)}`}
+                  {appointmentOrigins.map((origin) => (
+                    <option key={origin.value} value={origin.value}>
+                      {origin.label}
                     </option>
                   ))}
                 </select>

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { PREVIEW_MODE } from '../config/preview.js';
+import RouteErrorBoundary from '../components/RouteErrorBoundary.jsx';
 import Sidebar from './Sidebar.jsx';
 import Topbar from './Topbar.jsx';
 
@@ -10,6 +11,7 @@ export default function AppLayout() {
   const { signOut } = useAuth();
   const toast = useToast();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -53,7 +55,9 @@ export default function AppLayout() {
               Vista previa de solo lectura: no se requiere conexión con el servidor y los cambios no se guardan.
             </div>
           )}
-          <Outlet />
+          <RouteErrorBoundary key={pathname} onHome={() => navigate('/')}>
+            <Outlet />
+          </RouteErrorBoundary>
         </main>
       </div>
     </div>
