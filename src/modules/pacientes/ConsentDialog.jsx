@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Alert, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import { FieldError } from '../../components/FormField.jsx';
-import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
-import { normalizeAlphanumericDocument } from '../../utils/validators.js';
+import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
+import {
+  normalizeAlphanumericDocument,
+  personNameInputHandlers,
+} from '../../utils/validators.js';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
 import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
@@ -122,6 +125,18 @@ export default function ConsentDialog({
     setFieldErrors((current) => ({ ...current, [field]: '' }));
     setError('');
   }
+
+  const signerNameInput = personNameInputHandlers(
+    (value) => update('signer_name', value),
+    { maxLength: maxLengthFor(FIELD_LIMITS.signerName, patient?.guardian_full_name) },
+  );
+  const signerRelationshipInput = personNameInputHandlers(
+    (value) => update('signer_relationship', value),
+    {
+      lettersOnly: true,
+      maxLength: maxLengthFor(FIELD_LIMITS.signerRelationship, patient?.guardian_relationship),
+    },
+  );
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -281,8 +296,9 @@ export default function ConsentDialog({
                     <input
                       className="input"
                       value={values.signer_name}
-                      maxLength={FIELD_LIMITS.signerName.max}
-                      onChange={(event) => update('signer_name', event.target.value)}
+                      maxLength={maxLengthFor(FIELD_LIMITS.signerName, patient?.guardian_full_name)}
+                      onChange={signerNameInput.onChange}
+                      onPaste={signerNameInput.onPaste}
                       disabled={saving || !canManage || subscriptionReadOnly}
                     />
                     {touched && <FieldError error={errors.signer_name || fieldErrors.signer_name} />}
@@ -303,8 +319,9 @@ export default function ConsentDialog({
                     <input
                       className="input"
                       value={values.signer_relationship}
-                      maxLength={FIELD_LIMITS.signerRelationship.max}
-                      onChange={(event) => update('signer_relationship', event.target.value)}
+                      maxLength={maxLengthFor(FIELD_LIMITS.signerRelationship, patient?.guardian_relationship)}
+                      onChange={signerRelationshipInput.onChange}
+                      onPaste={signerRelationshipInput.onPaste}
                       disabled={saving || !canManage || subscriptionReadOnly}
                     />
                     {touched && <FieldError error={errors.signer_relationship || fieldErrors.signer_relationship} />}

@@ -36,7 +36,7 @@ export default function UsersTable({ users, onChangeRole, onEdit, onToggleActive
             return (
               <tr key={u.id}>
                 <td data-label="Nombre">
-                  <span className="cell-strong table-cell-truncate" title={u.full_name}>{u.full_name}</span>
+                  <span className="cell-strong table-cell-truncate person-name" title={u.full_name}>{u.full_name}</span>
                   {isSelf && <span className="cell-tag">Tú</span>}
                 </td>
                 <td data-label="Correo">

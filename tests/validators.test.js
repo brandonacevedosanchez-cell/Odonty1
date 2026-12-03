@@ -7,7 +7,12 @@ import {
   normalizeDigits,
   normalizeMoneyInput,
   normalizePatientDocument,
+  normalizePersonName,
+  normalizePersonNameForSubmit,
   normalizePhone,
+  personNameInputHandlers,
+  sanitizePersonName,
+  sanitizePersonNamePaste,
   validateBirthDate,
   validateContactPhone,
   validateDocument,
@@ -19,6 +24,7 @@ import {
   validatePhone,
   validateOtp,
   validateNameParts,
+  validatePersonName,
 } from '../src/utils/validators.js';
 import { FIELD_LIMITS } from '../src/constants/fieldLimits.js';
 
@@ -30,6 +36,67 @@ test('nombre: 3 a 150 caracteres', () => {
   const savedName = 'N'.repeat(151);
   assert.equal(validateFullName(savedName, savedName), '');
   assert.ok(validateFullName(`${savedName.slice(0, -1)}A`, savedName));
+});
+
+test('nombres personales solo admiten letras, espacios, apóstrofes y guiones', () => {
+  const error = 'El nombre solo puede contener letras, espacios, apóstrofes y guiones';
+  for (const value of ['Juan123', 'Ana_', 'María@']) {
+    assert.equal(validatePersonName(value), error);
+    assert.equal(validateFullName(value), error);
+  }
+  for (const value of ['José Núñez', 'Ana-María', "O'Brien", 'Müller']) {
+    assert.equal(validatePersonName(value), '');
+    assert.equal(sanitizePersonName(value), value);
+  }
+});
+
+test('nombre se filtra al escribir y al pegar, conserva el cursor y normaliza espacios al enviar', () => {
+  assert.equal(sanitizePersonName('Juan123'), 'Juan');
+  assert.deepEqual(sanitizePersonNamePaste('Ana', '123-María@', 3, 3), {
+    value: 'Ana-María',
+    caret: 9,
+  });
+  assert.equal(normalizePersonName('  Ana   María  '), 'Ana María');
+  assert.equal(normalizePersonNameForSubmit('  Ana   María  '), 'Ana María');
+
+  let updated = '';
+  const input = {
+    value: 'Juan',
+    selectionStart: 2,
+    selectionEnd: 2,
+    isConnected: false,
+    setSelectionRange() {},
+  };
+  let prevented = false;
+  const handlers = personNameInputHandlers((value) => { updated = value; });
+  handlers.onPaste({
+    currentTarget: input,
+    clipboardData: { getData: () => '123' },
+    preventDefault: () => { prevented = true; },
+  });
+  assert.equal(prevented, true);
+  assert.equal(updated, 'Juan');
+
+  input.value = 'Ju1an';
+  input.selectionStart = 3;
+  handlers.onChange({ currentTarget: input });
+  assert.equal(updated, 'Juan');
+});
+
+test('parentescos limitan la entrada a letras y espacios', () => {
+  assert.equal(sanitizePersonName('Madre adoptiva', { lettersOnly: true }), 'Madre adoptiva');
+  assert.equal(sanitizePersonName("O'Brien-legal", { lettersOnly: true }), 'OBrienlegal');
+  assert.equal(
+    validatePersonName('Madre-legal', '', { lettersOnly: true }),
+    'El nombre solo puede contener letras, espacios, apóstrofes y guiones',
+  );
+});
+
+test('un nombre histórico inválido se conserva mientras no cambie', () => {
+  assert.equal(validatePersonName('Juan123', 'Juan123'), '');
+  assert.equal(validateFullName('Juan123', 'Juan123'), '');
+  assert.equal(normalizePersonNameForSubmit('Juan123', 'Juan123'), 'Juan123');
+  assert.equal(validatePersonName('Juan123', 'Juan 123 '), 'El nombre solo puede contener letras, espacios, apóstrofes y guiones');
 });
 
 test('correo', () => {

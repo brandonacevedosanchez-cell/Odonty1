@@ -305,7 +305,7 @@ export default function UsersPage() {
             ? 'El trabajador no podrá iniciar sesión mientras la cuenta esté desactivada.'
             : 'El trabajador podrá volver a iniciar sesión con su contraseña actual.'}
         </p>
-        {activeTarget && <p><strong>{activeTarget.full_name}</strong> · {activeTarget.email}</p>}
+        {activeTarget && <p><strong className="person-name">{activeTarget.full_name}</strong> · {activeTarget.email}</p>}
         {dialogFieldErrors.is_active && <p className="field__error" role="alert">{dialogFieldErrors.is_active}</p>}
       </ConfirmDialog>
     </>

@@ -544,7 +544,7 @@ export default function AppointmentsPage() {
                         <li key={appointment.id}>
                           <button type="button" className="appointment-chip" onClick={() => { setSelectedDay(day); setDate(day); }}>
                             <strong>{appointmentTime(appointment) || '—'}</strong>
-                            <span>{patientName(appointment.patient_id)}</span>
+                            <span className="person-name">{patientName(appointment.patient_id)}</span>
                           </button>
                         </li>
                       ))}
@@ -580,7 +580,7 @@ export default function AppointmentsPage() {
                 </div>
                 <div className="appointment-card__body">
                   <div className="appointment-card__head">
-                    <strong>{patientName(appointment.patient_id)}</strong>
+                    <strong className="person-name">{patientName(appointment.patient_id)}</strong>
                     <StatusBadge status={appointment.status} />
                   </div>
                   <p className="module-muted">
@@ -640,7 +640,7 @@ export default function AppointmentsPage() {
         onCancel={closeDialog}
         onConfirm={confirmDialog}
       >
-        <p>Nueva fecha y hora para la cita de <strong>{dialog ? patientName(dialog.appointment.patient_id) : ''}</strong>.</p>
+        <p>Nueva fecha y hora para la cita de <strong className="person-name">{dialog ? patientName(dialog.appointment.patient_id) : ''}</strong>.</p>
         <div className="module-form-grid">
           <label className="field">
             <span className="field__label">Fecha</span>
@@ -670,7 +670,7 @@ export default function AppointmentsPage() {
         onCancel={closeDialog}
         onConfirm={confirmDialog}
       >
-        <p>Indica el motivo de cancelación de la cita de <strong>{dialog ? patientName(dialog.appointment.patient_id) : ''}</strong>.</p>
+        <p>Indica el motivo de cancelación de la cita de <strong className="person-name">{dialog ? patientName(dialog.appointment.patient_id) : ''}</strong>.</p>
         <label className="field">
           <span className="field__label">Motivo</span>
           <textarea className="input module-textarea" value={dialogValues.reason} onChange={updateDialog('reason')} disabled={dialogSaving} minLength={FIELD_LIMITS.cancellationReason.min} maxLength={FIELD_LIMITS.cancellationReason.max} />
@@ -688,7 +688,7 @@ export default function AppointmentsPage() {
         onCancel={closeDialog}
         onConfirm={confirmDialog}
       >
-        <p>Cita de <strong>{dialog ? patientName(dialog.appointment.patient_id) : ''}</strong>.</p>
+        <p>Cita de <strong className="person-name">{dialog ? patientName(dialog.appointment.patient_id) : ''}</strong>.</p>
         <label className="field">
           <span className="field__label">Estado</span>
           <select className="input" value={dialogValues.status} onChange={updateDialog('status')} disabled={dialogSaving}>

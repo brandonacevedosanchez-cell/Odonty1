@@ -1,5 +1,6 @@
-import { FIELD_LIMITS } from '../constants/fieldLimits.js';
+import { FIELD_LIMITS, isOverLimit } from '../constants/fieldLimits.js';
 import { formatBogotaDateTime } from './format.js';
+import { normalizePersonNameForSubmit, validatePersonName } from './validators.js';
 
 export const CONSENT_METHODS = Object.freeze([
   { value: 'firma_fisica', label: 'Firmó en papel' },
@@ -65,14 +66,14 @@ export function mapPendingConsentReason(reason) {
   })[reason] ?? String(reason ?? '—');
 }
 
-function validateBoundedText(value, fieldLimit, label, { required = false } = {}) {
+function validateBoundedText(value, fieldLimit, label, { required = false, initialValue = '' } = {}) {
   const text = String(value ?? '');
   const trimmed = text.trim();
   if (required && !trimmed) return `${label} es obligatorio.`;
   if (trimmed && trimmed.length < (fieldLimit.min ?? 0)) {
     return `${label} debe tener al menos ${fieldLimit.min} caracteres.`;
   }
-  if (text.length > fieldLimit.max) {
+  if (isOverLimit(text, fieldLimit, initialValue)) {
     return `${label} debe tener máximo ${fieldLimit.max} caracteres.`;
   }
   return '';
@@ -91,7 +92,20 @@ export function validateConsentDraft(patient, values = {}) {
       ['signer_relationship', FIELD_LIMITS.signerRelationship, 'El parentesco del acudiente'],
     ];
     signerFields.forEach(([field, fieldLimit, label]) => {
-      const error = validateBoundedText(values[field], fieldLimit, label, { required: true });
+      const personNameError = field === 'signer_name'
+        ? validatePersonName(values[field], patient?.guardian_full_name)
+        : field === 'signer_relationship'
+          ? validatePersonName(values[field], patient?.guardian_relationship, { lettersOnly: true })
+          : '';
+      const error = personNameError
+        || validateBoundedText(values[field], fieldLimit, label, {
+          required: true,
+          initialValue: field === 'signer_name'
+            ? patient?.guardian_full_name
+            : field === 'signer_relationship'
+              ? patient?.guardian_relationship
+              : '',
+        });
       if (error) errors[field] = error;
     });
   }
@@ -121,9 +135,13 @@ export function buildCreateConsentBody(patient, values = {}) {
     method: values.method,
     ...(patient.is_minor
       ? {
-          signer_name: String(values.signer_name ?? '').trim(),
+          signer_name: normalizePersonNameForSubmit(values.signer_name, patient.guardian_full_name),
           signer_document: String(values.signer_document ?? '').trim(),
-          signer_relationship: String(values.signer_relationship ?? '').trim(),
+          signer_relationship: normalizePersonNameForSubmit(
+            values.signer_relationship,
+            patient.guardian_relationship,
+            { lettersOnly: true },
+          ),
         }
       : {}),
   };

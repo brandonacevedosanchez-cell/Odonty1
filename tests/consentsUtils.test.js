@@ -95,6 +95,38 @@ test('adult consents omit signer fields while minors require valid guardian data
   });
 });
 
+test('authorization names reject new symbols but preserve unchanged legacy values', () => {
+  const patient = {
+    id: 11,
+    is_minor: true,
+    guardian_full_name: "O'Brien123",
+    guardian_relationship: 'Madre/123',
+  };
+  const unchangedValues = {
+    method: 'firma_fisica',
+    signer_name: patient.guardian_full_name,
+    signer_document: '12345',
+    signer_relationship: patient.guardian_relationship,
+  };
+  assert.deepEqual(validateConsentDraft(patient, unchangedValues), {});
+  assert.equal(buildCreateConsentBody(patient, unchangedValues).signer_name, "O'Brien123");
+  assert.equal(buildCreateConsentBody(patient, unchangedValues).signer_relationship, 'Madre/123');
+
+  const changedValues = {
+    ...unchangedValues,
+    signer_name: 'María@',
+    signer_relationship: 'Madre/otra',
+  };
+  assert.equal(
+    validateConsentDraft(patient, changedValues).signer_name,
+    'El nombre solo puede contener letras, espacios, apóstrofes y guiones',
+  );
+  assert.equal(
+    validateConsentDraft(patient, changedValues).signer_relationship,
+    'El nombre solo puede contener letras, espacios, apóstrofes y guiones',
+  );
+});
+
 test('consent fields enforce contract lengths and method values', () => {
   const patient = { id: 1, is_minor: true };
   const values = {

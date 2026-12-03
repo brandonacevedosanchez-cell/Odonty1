@@ -7,7 +7,12 @@ import { PasswordField, TextField } from '../../components/FormField.jsx';
 import Icon from '../../components/Icon.jsx';
 import { SLOW_SERVER_MESSAGE, useSlowLoading } from '../../hooks/useSlowLoading.js';
 import { ApiError, getErrorMessage } from '../../utils/errors.js';
-import { normalizeDigits, normalizePhone } from '../../utils/validators.js';
+import {
+  normalizeDigits,
+  normalizePersonName,
+  normalizePhone,
+  personNameInputHandlers,
+} from '../../utils/validators.js';
 import {
   CLINIC_FILE_ACCEPT,
   calculateNitCheckDigit,
@@ -85,6 +90,11 @@ export default function RegisterClinicPage() {
     setServerErrors((current) => ({ ...current, [field]: '' }));
     setFormError('');
   };
+  const fullNameInput = personNameInputHandlers((value) => {
+    setValues((current) => ({ ...current, full_name: value }));
+    setServerErrors((current) => ({ ...current, full_name: '' }));
+    setFormError('');
+  }, { maxLength: FIELD_LIMITS.fullName.max });
 
   function updateFile(field, file) {
     setFiles((current) => ({ ...current, [field]: file }));
@@ -103,7 +113,14 @@ export default function RegisterClinicPage() {
     if (hasClinicErrors(errors)) return;
 
     const formData = new FormData();
-    Object.entries(values).forEach(([key, value]) => formData.append(key, key === 'password' ? value : value.trim()));
+    Object.entries(values).forEach(([key, value]) => {
+      const submittedValue = key === 'password'
+        ? value
+        : key === 'full_name'
+          ? normalizePersonName(value)
+          : value.trim();
+      formData.append(key, submittedValue);
+    });
     FILE_FIELDS.forEach(({ name }) => formData.append(name, files[name]));
 
     setSubmitting(true);
@@ -221,7 +238,8 @@ export default function RegisterClinicPage() {
             <TextField
               label="Nombre completo"
               value={values.full_name}
-              onChange={updateValue('full_name')}
+              onChange={fullNameInput.onChange}
+              onPaste={fullNameInput.onPaste}
               onBlur={() => setTouched((current) => ({ ...current, full_name: true }))}
               error={showError('full_name')}
               autoComplete="name"

@@ -330,7 +330,7 @@ export default function OdontogramPage() {
                   aria-pressed={selectedPatient?.id === patient.id}
                 >
                   <span className="result-item__main">
-                    <strong title={patient.full_name}>{patient.full_name}</strong>
+                    <strong className="person-name" title={patient.full_name}>{patient.full_name}</strong>
                     <span className="module-muted" title={patient.document_number || patient.email || 'Sin documento'}>
                       {patient.document_number || patient.email || 'Sin documento'}
                     </span>
@@ -348,7 +348,7 @@ export default function OdontogramPage() {
           <section className="panel odontogram-panel">
             <div className="module-section-heading">
               <div>
-                <h2 className="panel__title">{selectedPatient.full_name}</h2>
+                <h2 className="panel__title person-name">{selectedPatient.full_name}</h2>
                 <p className="module-muted">Estado actual: {byTooth.size} {byTooth.size === 1 ? 'pieza con hallazgos' : 'piezas con hallazgos'}</p>
               </div>
               {currentQuery.loading && <Spinner size={18} />}

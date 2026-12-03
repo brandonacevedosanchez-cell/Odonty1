@@ -11,7 +11,11 @@ import {
 } from '../../constants/apiValues.js';
 import { EPS_OPTIONS, EPS_SELECT_OPTIONS } from '../../constants/eps.js';
 import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
-import { normalizeAlphanumericDocument, normalizePhone } from '../../utils/validators.js';
+import {
+  normalizeAlphanumericDocument,
+  normalizePhone,
+  personNameInputHandlers,
+} from '../../utils/validators.js';
 import { PATIENT_DISABILITIES, PATIENT_ETHNICITIES } from '../../utils/ministryFields.js';
 
 export const DOCUMENT_TYPES = PATIENT_DOCUMENT_TYPES;
@@ -184,10 +188,17 @@ export default function PatientClinicalFields({
   errors = {},
 }) {
   const fieldError = (name) => <FieldError error={errors[name]} />;
-  const field = (name) => ({
-    value: values[name] ?? '',
-    onChange: (event) => {
-      let value = event.target.value;
+  const field = (name) => {
+    const personNameOptions = {
+      guardian_full_name: { limit: FIELD_LIMITS.patientGuardianName },
+      guardian_relationship: {
+        limit: FIELD_LIMITS.patientGuardianRelationship,
+        lettersOnly: true,
+      },
+      emergency_contact_name: { limit: FIELD_LIMITS.patientEmergencyContactName },
+    }[name];
+    const updateValue = (rawValue) => {
+      let value = rawValue;
       if (name === 'guardian_document_number') {
         value = normalizeAlphanumericDocument(
           value,
@@ -199,9 +210,22 @@ export default function PatientClinicalFields({
         value = normalizePhone(value);
       }
       onChange(name, value);
-    },
-    disabled,
-  });
+    };
+    const inputHandlers = personNameOptions
+      ? personNameInputHandlers(
+        updateValue,
+        {
+          lettersOnly: personNameOptions.lettersOnly,
+          maxLength: maxLengthFor(personNameOptions.limit, originalValues?.[name]),
+        },
+      )
+      : { onChange: (event) => updateValue(event.target.value) };
+    return {
+      value: values[name] ?? '',
+      ...inputHandlers,
+      disabled,
+    };
+  };
 
   const alerts = (
     <>

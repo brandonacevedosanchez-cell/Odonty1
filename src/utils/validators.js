@@ -4,13 +4,116 @@ import { PATIENT_MINOR_AGE } from '../constants/apiValues.js';
 import { FIELD_LIMITS, isOverLimit, maxLengthFor } from '../constants/fieldLimits.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PERSON_NAME_ERROR = 'El nombre solo puede contener letras, espacios, apóstrofes y guiones';
+const INVALID_PERSON_NAME_CHARS = /[^\p{L}\p{M} '-]/gu;
+const INVALID_LETTERS_ONLY_CHARS = /[^\p{L}\p{M} ]/gu;
+
+export function sanitizePersonName(value, { lettersOnly = false } = {}) {
+  return String(value ?? '').replace(
+    lettersOnly ? INVALID_LETTERS_ONLY_CHARS : INVALID_PERSON_NAME_CHARS,
+    '',
+  );
+}
+
+export function normalizePersonName(value, options = {}) {
+  return sanitizePersonName(value, options).replace(/ +/g, ' ').trim();
+}
+
+export function normalizePersonNameForSubmit(value, initialValue = '', options = {}) {
+  const current = String(value ?? '');
+  if (
+    current === String(initialValue ?? '')
+    && sanitizePersonName(current, options) !== current
+  ) {
+    return current;
+  }
+  return normalizePersonName(current, options);
+}
+
+export function validatePersonName(value, initialValue = '', options = {}) {
+  const current = String(value ?? '');
+  if (current === String(initialValue ?? '')) return '';
+  return sanitizePersonName(current, options) === current ? '' : PERSON_NAME_ERROR;
+}
+
+export function sanitizePersonNamePaste(
+  value,
+  pastedValue,
+  selectionStart,
+  selectionEnd = selectionStart,
+  { lettersOnly = false, maxLength = Infinity } = {},
+) {
+  const current = String(value ?? '');
+  const start = Math.max(0, Math.min(Number(selectionStart) || 0, current.length));
+  const end = Math.max(start, Math.min(Number(selectionEnd) || start, current.length));
+  const max = Number.isFinite(maxLength) ? Math.max(0, maxLength) : Infinity;
+  const available = Math.max(0, max - (current.length - (end - start)));
+  const pasted = sanitizePersonName(pastedValue, { lettersOnly }).slice(0, available);
+  const nextValue = sanitizePersonName(
+    `${current.slice(0, start)}${pasted}${current.slice(end)}`,
+    { lettersOnly },
+  ).slice(0, max);
+  const caret = Math.min(
+    sanitizePersonName(`${current.slice(0, start)}${pasted}`, { lettersOnly }).length,
+    nextValue.length,
+  );
+  return { value: nextValue, caret };
+}
+
+export function personNameInputHandlers(onValueChange, options = {}) {
+  const { lettersOnly = false, maxLength = Infinity } = options;
+  const max = Number.isFinite(maxLength) ? Math.max(0, maxLength) : Infinity;
+
+  function applyValue(input, value, caret) {
+    onValueChange(value);
+    if (typeof input.setSelectionRange !== 'function') return;
+    const restore = () => {
+      if (input.isConnected) input.setSelectionRange(caret, caret);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(restore);
+    else setTimeout(restore, 0);
+  }
+
+  return {
+    onChange(event) {
+      const input = event.currentTarget;
+      const start = input.selectionStart ?? input.value.length;
+      const value = sanitizePersonName(input.value, { lettersOnly }).slice(0, max);
+      const caret = Math.min(
+        sanitizePersonName(input.value.slice(0, start), { lettersOnly }).length,
+        value.length,
+      );
+      applyValue(input, value, caret);
+    },
+    onPaste(event) {
+      const input = event.currentTarget;
+      const pastedValue = event.clipboardData?.getData('text');
+      if (pastedValue === undefined) return;
+      event.preventDefault();
+      const { value, caret } = sanitizePersonNamePaste(
+        input.value,
+        pastedValue,
+        input.selectionStart ?? input.value.length,
+        input.selectionEnd ?? input.value.length,
+        { lettersOnly, maxLength: max },
+      );
+      applyValue(input, value, caret);
+    },
+  };
+}
 
 export function validateFullName(value, initialValue = '') {
   const v = String(value ?? '').trim();
+  const normalized = normalizePersonName(value);
   const { min, max } = FIELD_LIMITS.fullName;
   if (!v) return 'El nombre completo es obligatorio.';
-  if (v.length < min) return `El nombre debe tener al menos ${min} caracteres.`;
-  if (v.length > max && v !== String(initialValue ?? '').trim()) {
+  const personNameError = validatePersonName(value, initialValue);
+  if (personNameError) return personNameError;
+  const unchangedLegacyName = String(value ?? '') === String(initialValue ?? '')
+    && sanitizePersonName(value) !== String(value ?? '');
+  const length = unchangedLegacyName ? v.length : normalized.length;
+  if (length < min) return `El nombre debe tener al menos ${min} caracteres.`;
+  if (length > max && v !== String(initialValue ?? '').trim()) {
     return `El nombre debe tener máximo ${max} caracteres.`;
   }
   return '';
@@ -31,11 +134,11 @@ export function validateNameParts(firstName, lastName, initialFirstName = '', in
   if (last.length > FIELD_LIMITS.patientLastName.max && !unchangedLast) {
     return `El apellido debe tener máximo ${FIELD_LIMITS.patientLastName.max} caracteres.`;
   }
-  const full = [first, last].filter(Boolean).join(' ');
-  const initialFull = [initialFirstName, initialLastName]
+  const full = normalizePersonName([first, last].filter(Boolean).join(' '));
+  const initialFull = normalizePersonName([initialFirstName, initialLastName]
     .map((value) => String(value ?? '').trim())
     .filter(Boolean)
-    .join(' ');
+    .join(' '));
   if (full.length > FIELD_LIMITS.patientFullName.max && full !== initialFull) {
     return `El nombre completo (nombre + apellido) debe tener máximo ${FIELD_LIMITS.patientFullName.max} caracteres.`;
   }
