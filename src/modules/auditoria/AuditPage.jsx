@@ -18,6 +18,7 @@ import { listUsers } from '../../services/usersService.js';
 import { isUnavailableError } from '../../utils/apiAvailability.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import { formatBogotaDateTime } from '../../utils/format.js';
+import { auditActionLabel, auditCategoryLabel } from '../../utils/auditLabels.js';
 import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import { PERMISSIONS, ROLES, roleLabel } from '../../utils/permissions.js';
 
@@ -30,6 +31,8 @@ const ENTITY_LABELS = {
   control: 'Control',
   clinic: 'Clínica',
   consent: 'Autorización',
+  consent_policy: 'Política de datos',
+  policy: 'Política de datos',
   clinical_entry: 'Consulta',
   odontogram_entry: 'Odontograma',
 };
@@ -224,7 +227,7 @@ export default function AuditPage() {
               {categories.length > 0 ? (
                 <select className="input" value={draft.category} onChange={(event) => update('category', event.target.value)}>
                   <option value="">Todas</option>
-                  {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                  {categories.map((category) => <option key={category} value={category}>{auditCategoryLabel(category)}</option>)}
                 </select>
               ) : (
                 <input className="input" value={draft.category} onChange={(event) => update('category', event.target.value)} placeholder="Sesion, Citas…" />
@@ -236,7 +239,7 @@ export default function AuditPage() {
                 <select className="input" value={draft.action} onChange={(event) => update('action', event.target.value)}>
                   <option value="">Todas</option>
                   {filteredActions.map((action) => (
-                    <option key={action.code} value={action.code}>{action.label || action.code}</option>
+                    <option key={action.code} value={action.code}>{auditActionLabel(action.code, action.label)}</option>
                   ))}
                 </select>
               ) : (
@@ -359,8 +362,8 @@ export default function AuditPage() {
                       <span className="module-muted">{roleLabel(event.user_role)}</span>
                     </td>
                     <td data-label="Acción">
-                      <span className="badge badge--info">{event.action_label || event.action}</span>
-                      {event.category && <span className="module-muted">{event.category}</span>}
+                      <span className="badge badge--info">{auditActionLabel(event.action, event.action_label)}</span>
+                      {event.category && <span className="module-muted">{auditCategoryLabel(event.category)}</span>}
                     </td>
                     <td data-label="Registro">{entityLabel(event)}</td>
                     <td data-label="IP" className="cell-nowrap">{event.ip_address || '—'}</td>
@@ -388,8 +391,8 @@ export default function AuditPage() {
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSelectedId(null)}>Cerrar</button>
             </div>
             <dl className="details">
-              <div className="detail"><dt>Acción</dt><dd>{selected.action_label || selected.action} ({selected.action})</dd></div>
-              <div className="detail"><dt>Categoría</dt><dd>{selected.category || '—'}</dd></div>
+              <div className="detail"><dt>Acción</dt><dd>{auditActionLabel(selected.action, selected.action_label)} ({selected.action})</dd></div>
+              <div className="detail"><dt>Categoría</dt><dd>{auditCategoryLabel(selected.category) || '—'}</dd></div>
               <div className="detail"><dt>Usuario</dt><dd>{selected.user_name || '—'} · {selected.user_email || '—'} · {roleLabel(selected.user_role)}</dd></div>
               <div className="detail"><dt>Clínica</dt><dd>{selected.clinic_name || selected.clinic_id || '—'}</dd></div>
               <div className="detail"><dt>Registro</dt><dd>{entityLabel(selected)}</dd></div>

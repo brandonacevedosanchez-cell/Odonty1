@@ -1,64 +1,101 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, EmptyState, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import { FieldError } from '../../components/FormField.jsx';
-import UnavailableNotice from '../../components/UnavailableNotice.jsx';
-import { PREVIEW_MODE } from '../../config/preview.js';
 import { useToast } from '../../context/ToastContext.jsx';
+import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
 import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
-import { createPolicy, getCurrentPolicy, listPolicies } from '../../services/consentsService.js';
-import { isUnavailableError } from '../../utils/apiAvailability.js';
-import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
-import { getErrorMessage } from '../../utils/errors.js';
-import { validatePolicyText } from '../../utils/validators.js';
+import { listPolicies, getCurrentPolicy, publishPolicy } from '../../services/consentsService.js';
 import { formatBogotaDateTime } from '../../utils/format.js';
+import { getErrorMessage, getFieldErrors, getFormErrorMessage } from '../../utils/errors.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
+import { requestIfAllowed, validatePolicyDraft } from '../../utils/consents.js';
 
-function validate(values) {
-  const errors = {};
-  const version = String(values.version ?? '').trim();
-  const text = String(values.text ?? '').trim();
-  if (!version) errors.version = 'Escribe la versión (por ejemplo, 2026-11).';
-  else if (version.length > FIELD_LIMITS.policyVersion.max) {
-    errors.version = `Máximo ${FIELD_LIMITS.policyVersion.max} caracteres.`;
-  }
-  const textError = validatePolicyText(text);
-  if (textError) errors.text = textError;
-  return errors;
-}
+const EMPTY_VALUES = { version: '', text: '' };
 
 export default function PrivacyPolicySection() {
   const toast = useToast();
-  const { user, can } = usePermissions();
+  const { can } = usePermissions();
   const canEdit = can(PERMISSIONS.CLINIC_SETTINGS);
+  const canView = can(PERMISSIONS.PATIENTS_VIEW);
   const subscriptionReadOnly = useSubscriptionReadOnly();
-  const currentQuery = useAsync(getCurrentPolicy, { enabled: !PREVIEW_MODE && Boolean(user), deps: [user?.id] });
-  const listQuery = useAsync(listPolicies, { enabled: !PREVIEW_MODE && Boolean(user), deps: [user?.id] });
-  const [values, setValues] = useState({ version: '', text: '' });
-  const [touched, setTouched] = useState({});
+  const currentQuery = useAsync(
+    () => requestIfAllowed(canView, getCurrentPolicy),
+    { enabled: canView },
+  );
+  const listQuery = useAsync(
+    () => requestIfAllowed(canEdit, listPolicies),
+    { enabled: canEdit },
+  );
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [values, setValues] = useState(EMPTY_VALUES);
+  const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const errors = useMemo(() => validate(values), [values]);
-  const hasErrors = Object.values(errors).some(Boolean);
-  const unavailable = isUnavailableError(listQuery.errorObject);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const modalRef = useRef(null);
+  const closeRef = useRef(closeModal);
+  const savingRef = useRef(saving);
+  closeRef.current = closeModal;
+  savingRef.current = saving;
+  const errors = useMemo(() => validatePolicyDraft(values), [values]);
   const current = currentQuery.data;
   const policies = Array.isArray(listQuery.data) ? listQuery.data : [];
+  const hasErrors = Object.values(errors).some(Boolean);
+
+  useEffect(() => {
+    if (!publishOpen) return undefined;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    modalRef.current?.querySelector('input, textarea, button:not([disabled])')?.focus();
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !savingRef.current) closeRef.current?.();
+    };
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+      previousFocus?.focus?.();
+    };
+  }, [publishOpen]);
+
+  function closeModal() {
+    if (saving) return;
+    setPublishOpen(false);
+    setValues(EMPTY_VALUES);
+    setTouched(false);
+    setError('');
+    setFieldErrors({});
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (!canEdit || subscriptionReadOnly || saving || hasErrors) return;
-    setSaving(true);
+    if (!canEdit || subscriptionReadOnly || saving) return;
+    setTouched(true);
     setError('');
+    setFieldErrors({});
+    if (hasErrors) return;
+
+    setSaving(true);
     try {
-      await createPolicy(values);
+      await publishPolicy(values);
       toast.success('Nueva versión de la política publicada.');
-      setValues({ version: '', text: '' });
-      currentQuery.reload({ silent: true }).catch(() => {});
-      listQuery.reload({ silent: true }).catch(() => {});
+      setPublishOpen(false);
+      setValues(EMPTY_VALUES);
+      setTouched(false);
+      setFieldErrors({});
+      await listQuery.reload({ silent: true });
+      if (canView) await currentQuery.reload({ silent: true });
     } catch (failure) {
-      if (isUnavailableError(failure)) listQuery.setData(null);
-      else setError(getErrorMessage(failure));
+      const fieldErrorsFromApi = getFieldErrors(failure);
+      setFieldErrors(fieldErrorsFromApi);
+      setError(
+        Object.keys(fieldErrorsFromApi).length
+          ? ''
+          : getFormErrorMessage(failure) || getErrorMessage(failure),
+      );
     } finally {
       setSaving(false);
     }
@@ -72,16 +109,19 @@ export default function PrivacyPolicySection() {
           <p className="module-muted">Autorización de tratamiento de datos personales (Ley 1581 de 2012).</p>
         </div>
 
-        {PREVIEW_MODE && <Alert type="info">La política de datos no está disponible en la vista previa.</Alert>}
-        {currentQuery.loading && <LoadingState message="Cargando política vigente…" showSlowNotice={false} />}
-        {!currentQuery.loading && isUnavailableError(currentQuery.errorObject) && <UnavailableNotice />}
-        {!currentQuery.loading && currentQuery.error && !isUnavailableError(currentQuery.errorObject) && (
-          <Alert type="info">Todavía no hay una política publicada o no se pudo consultar.</Alert>
+        {!canView && <Alert type="warning">Se requiere permiso patients.view para consultar el texto vigente.</Alert>}
+        {canView && currentQuery.loading && <LoadingState message="Cargando política vigente…" showSlowNotice={false} />}
+        {canView && !currentQuery.loading && currentQuery.error && (
+          <ErrorState
+            message={currentQuery.error}
+            onRetry={() => currentQuery.reload()}
+            title="No se pudo cargar la política vigente"
+          />
         )}
-        {!PREVIEW_MODE && !currentQuery.loading && !currentQuery.error && !current && (
-          <EmptyState icon="file-text" title="Sin política publicada" text="Publica la primera versión para registrar las autorizaciones." />
+        {canView && !currentQuery.loading && !currentQuery.error && !current && (
+          <EmptyState icon="file-text" title="Sin política publicada" text="El backend no devolvió una política vigente." />
         )}
-        {!currentQuery.loading && !currentQuery.error && current && (
+        {canView && !currentQuery.loading && !currentQuery.error && current && (
           <article className="policy-current">
             <p className="module-muted">
               Versión <strong>{current.version}</strong>
@@ -93,20 +133,41 @@ export default function PrivacyPolicySection() {
       </section>
 
       <section className="panel section" aria-labelledby="policy-history-heading">
-        <div>
-          <h2 className="panel__title" id="policy-history-heading">Versiones publicadas</h2>
-          <p className="module-muted">Cada versión nueva deja a los pacientes con autorización pendiente de actualizar.</p>
+        <div className="module-section-heading">
+          <div>
+            <h2 className="panel__title" id="policy-history-heading">Versiones publicadas</h2>
+            <p className="module-muted">Las políticas anteriores se conservan para el historial de autorizaciones.</p>
+          </div>
+          {canEdit && (
+            <div className="consent-card__actions">
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => { setPublishOpen(true); setError(''); setFieldErrors({}); }}
+                disabled={subscriptionReadOnly}
+              >
+                Publicar nueva versión
+              </button>
+              {subscriptionReadOnly && (
+                <span className="consent-card__readonly">Suscripción en solo lectura: publicación deshabilitada.</span>
+              )}
+            </div>
+          )}
         </div>
 
-        {listQuery.loading && <LoadingState message="Cargando versiones…" showSlowNotice={false} />}
-        {!listQuery.loading && unavailable && <UnavailableNotice />}
-        {!listQuery.loading && listQuery.error && !unavailable && (
-          <ErrorState message={listQuery.error} onRetry={() => listQuery.reload()} title="No se pudieron cargar las versiones" />
+        {!canEdit && <Alert type="warning">Se requiere permiso clinic.settings para consultar las versiones.</Alert>}
+        {canEdit && listQuery.loading && <LoadingState message="Cargando versiones…" showSlowNotice={false} />}
+        {canEdit && !listQuery.loading && listQuery.error && (
+          <ErrorState
+            message={listQuery.error}
+            onRetry={() => listQuery.reload()}
+            title="No se pudieron cargar las versiones"
+          />
         )}
-        {!PREVIEW_MODE && !listQuery.loading && !listQuery.error && policies.length === 0 && (
-          <EmptyState icon="file-text" title="Sin versiones" text="Aún no se ha publicado ninguna política." />
+        {canEdit && !listQuery.loading && !listQuery.error && policies.length === 0 && (
+          <EmptyState icon="file-text" title="Sin versiones" text="El backend no devolvió versiones de política." />
         )}
-        {!listQuery.loading && !listQuery.error && policies.length > 0 && (
+        {canEdit && !listQuery.loading && !listQuery.error && policies.length > 0 && (
           <div className="table-wrap">
             <table className="table table--responsive">
               <thead>
@@ -132,52 +193,69 @@ export default function PrivacyPolicySection() {
             </table>
           </div>
         )}
+      </section>
 
-        {canEdit && !unavailable && !PREVIEW_MODE && (
-          <form className="form form--spaced section" onSubmit={handleSubmit} noValidate>
-            <h3 className="panel__title">Publicar una versión nueva</h3>
-            {error && <Alert type="error">{error}</Alert>}
-            {subscriptionReadOnly && (
-              <Alert type="error">Tu suscripción está en solo lectura. Revisa Configuración.</Alert>
-            )}
-            <label className="field">
-              <span className="field__label">Versión</span>
-              <input
-                className="input"
-                maxLength={FIELD_LIMITS.policyVersion.max}
-                value={values.version}
-                onChange={(event) => setValues((current) => ({ ...current, version: event.target.value }))}
-                onBlur={() => setTouched((current) => ({ ...current, version: true }))}
-                disabled={saving || subscriptionReadOnly}
-                placeholder="2026-11"
-              />
-              <FieldError error={touched.version ? errors.version : ''} />
-            </label>
-            <label className="field">
-              <span className="field__label">Texto de la política</span>
-              <textarea
-                className="input"
-                rows={8}
-                value={values.text}
-                onChange={(event) => setValues((current) => ({ ...current, text: event.target.value }))}
-                onBlur={() => setTouched((current) => ({ ...current, text: true }))}
-                disabled={saving || subscriptionReadOnly}
-                maxLength={FIELD_LIMITS.policyText.max}
-              />
-              <p className="field__hint">
-                {values.text.length} / {FIELD_LIMITS.policyText.max.toLocaleString('es-CO')} caracteres · mínimo {FIELD_LIMITS.policyText.min}
-              </p>
-              <FieldError error={touched.text ? errors.text : ''} />
-            </label>
-            <div className="form__actions">
-              <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly || hasErrors}>
-                {saving && <Spinner size={16} />}
-                {saving ? 'Publicando…' : 'Publicar versión'}
+      {publishOpen && (
+        <div
+          className="modal-backdrop consent-modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => event.target === event.currentTarget && closeModal()}
+        >
+          <section ref={modalRef} className="modal consent-modal" role="dialog" aria-modal="true" aria-labelledby="publish-policy-title">
+            <div className="modal__head">
+              <h2 className="modal__title" id="publish-policy-title">Publicar nueva versión</h2>
+              <button type="button" className="btn btn--ghost btn--sm" onClick={closeModal} disabled={saving} aria-label="Cerrar">
+                Cerrar
               </button>
             </div>
-          </form>
-        )}
-      </section>
+            <form className="form" onSubmit={handleSubmit} noValidate>
+              {error && <Alert type="error">{error}</Alert>}
+              {subscriptionReadOnly && (
+                <Alert type="warning">Tu suscripción está en solo lectura; la publicación está deshabilitada.</Alert>
+              )}
+              <label className="field">
+                <span className="field__label">Versión</span>
+                <input
+                  className="input"
+                  value={values.version}
+                  maxLength={FIELD_LIMITS.policyVersion.max}
+                  onChange={(event) => setValues((currentValues) => ({ ...currentValues, version: event.target.value }))}
+                  onBlur={() => setTouched(true)}
+                  disabled={saving || subscriptionReadOnly}
+                  required
+                />
+                <span className="field__hint">{values.version.length} / {FIELD_LIMITS.policyVersion.max}</span>
+                {touched && <FieldError error={errors.version || fieldErrors.version} />}
+              </label>
+              <label className="field">
+                <span className="field__label">Texto de la política</span>
+                <textarea
+                  className="input module-textarea"
+                  rows={9}
+                  value={values.text}
+                  maxLength={FIELD_LIMITS.policyText.max}
+                  onChange={(event) => setValues((currentValues) => ({ ...currentValues, text: event.target.value }))}
+                  onBlur={() => setTouched(true)}
+                  disabled={saving || subscriptionReadOnly}
+                  required
+                />
+                <span className="field__hint">
+                  {values.text.length} / {FIELD_LIMITS.policyText.max.toLocaleString('es-CO')} caracteres · mínimo {FIELD_LIMITS.policyText.min}
+                </span>
+                {touched && <FieldError error={errors.text || fieldErrors.text} />}
+              </label>
+              <Alert type="warning">Los pacientes que aceptaron la versión anterior quedarán marcados para actualizar.</Alert>
+              <div className="modal__actions">
+                <button type="button" className="btn btn--secondary" onClick={closeModal} disabled={saving}>Cancelar</button>
+                <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly || hasErrors}>
+                  {saving && <Spinner size={16} />}
+                  {saving ? 'Publicando…' : 'Publicar versión'}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
     </>
   );
 }

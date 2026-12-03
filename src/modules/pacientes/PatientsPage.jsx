@@ -21,6 +21,9 @@ import {
 } from '../../services/patientsService.js';
 import { downloadClinicalHistoryPdf } from '../../services/clinicalHistoryService.js';
 import PatientInvoicesSection from '../facturacion/PatientInvoicesSection.jsx';
+import ConsentDialog from './ConsentDialog.jsx';
+import PatientConsentCard from './PatientConsentCard.jsx';
+import PendingConsentsPanel from './PendingConsentsPanel.jsx';
 import { ApiError, getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
 import { readPatientsQuery } from '../../utils/patientsSearch.js';
@@ -144,6 +147,7 @@ export default function PatientsPage() {
   const canView = can(PERMISSIONS.PATIENTS_VIEW);
   const canCreate = can(PERMISSIONS.PATIENTS_CREATE);
   const canEdit = can(PERMISSIONS.PATIENTS_EDIT);
+  const canManageConsents = can(PERMISSIONS.CONSENTS_MANAGE);
   const canViewClinicalHistory = can(PERMISSIONS.CLINICAL_HISTORY_VIEW);
   const canViewAudit = can(PERMISSIONS.AUDIT_VIEW);
   const whatsapp = whatsappAccess(can);
@@ -166,6 +170,11 @@ export default function PatientsPage() {
   const [conflictPatientId, setConflictPatientId] = useState(null);
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [patientsTab, setPatientsTab] = useState('directory');
+  const [consentDialog, setConsentDialog] = useState(null);
+  const [consentRefreshKey, setConsentRefreshKey] = useState(0);
+  const [pendingRegistrationError, setPendingRegistrationError] = useState('');
+  const [pendingRegistrationLoadingId, setPendingRegistrationLoadingId] = useState(null);
 
   const [selected, setSelected] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -414,7 +423,7 @@ export default function PatientsPage() {
         return;
       }
 
-      await createPatient({
+      const patientPayload = {
         full_name: fullName,
         email: values.email.trim(),
         document_number: values.document_number.trim(),
@@ -439,12 +448,30 @@ export default function PatientsPage() {
               guardian_relationship: values.guardian_relationship.trim(),
             }
           : {}),
-      });
+      };
+      const createdPatient = await createPatient(patientPayload);
 
       toast.success('Paciente registrado correctamente.');
       setFormOpen(false);
       setOffset(0);
       reload();
+      if (canManageConsents) {
+        const consentPatient = {
+          ...patientPayload,
+          ...(createdPatient && typeof createdPatient === 'object' ? createdPatient : {}),
+          id: createdPatient?.id ?? createdPatient?.patient_id,
+          full_name: createdPatient?.full_name ?? patientPayload.full_name,
+          is_minor: createdPatient?.is_minor ?? createIsMinor,
+          guardian_full_name: createdPatient?.guardian_full_name ?? patientPayload.guardian_full_name,
+          guardian_document_number: createdPatient?.guardian_document_number ?? patientPayload.guardian_document_number,
+          guardian_relationship: createdPatient?.guardian_relationship ?? patientPayload.guardian_relationship,
+        };
+        if (consentPatient.id != null) {
+          setConsentDialog({ mode: 'register', patient: consentPatient, canSkip: true });
+        } else {
+          toast.info('El paciente se registró, pero el servidor no devolvió su identificador para abrir la autorización.');
+        }
+      }
     } catch (createError) {
       if (createError instanceof ApiError && (createError.status === 422 || createError.status === 400)) {
         const fieldErrors = getFieldErrors(createError);
@@ -494,6 +521,34 @@ export default function PatientsPage() {
     setConflictPatientId(null);
     const found = patients.find((patient) => patient.id === patientId);
     await openPatient(found ?? { id: patientId });
+  }
+
+  async function openPendingConsent(pendingPatient) {
+    if (!canManageConsents || !canView || !pendingPatient?.patient_id || pendingRegistrationLoadingId) return;
+    setPendingRegistrationError('');
+    setPendingRegistrationLoadingId(pendingPatient.patient_id);
+    try {
+      const patient = await getPatient(pendingPatient.patient_id);
+      if (!patient?.id || typeof patient.is_minor !== 'boolean') {
+        setPendingRegistrationError('No se recibió una ficha completa del paciente para determinar si es menor de edad.');
+        return;
+      }
+      setConsentDialog({ mode: 'register', patient, canSkip: false });
+    } catch (error) {
+      setPendingRegistrationError(getErrorMessage(error));
+    } finally {
+      setPendingRegistrationLoadingId(null);
+    }
+  }
+
+  function refreshConsentData() {
+    setConsentRefreshKey((current) => current + 1);
+    setPendingRegistrationError('');
+  }
+
+  function handleConsentSuccess() {
+    setConsentDialog(null);
+    refreshConsentData();
   }
 
   async function handleUpdate(event) {
@@ -858,6 +913,15 @@ export default function PatientsPage() {
               <button type="button" className="btn btn--ghost btn--sm" onClick={() => setSelected(null)}>Cerrar ficha</button>
             </div>
           </div>
+          {canView && (
+            <PatientConsentCard
+              patient={selected}
+              refreshKey={consentRefreshKey}
+              detailLoading={detailLoading}
+              onRegister={(patient) => setConsentDialog({ mode: 'register', patient, canSkip: false })}
+              onRevoke={(patient) => setConsentDialog({ mode: 'revoke', patient, canSkip: false })}
+            />
+          )}
           {can(PERMISSIONS.BILLING_VIEW) && <PatientInvoicesSection patientId={selected.id} />}
           {detailLoading && <LoadingState message="Cargando detalle del paciente…" showSlowNotice={false} />}
           {editError && <Alert type="error">{editError}</Alert>}
@@ -926,99 +990,148 @@ export default function PatientsPage() {
       )}
 
       <section className="panel section">
-        <div className="module-toolbar">
-          <h2 className="panel__title">Directorio de pacientes</h2>
-          <label className="search module-search">
-            <Icon name="search" size={17} />
-            <input
-              className="search__input"
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Buscar por nombre, correo o documento"
-              aria-label="Buscar pacientes"
-              maxLength={FIELD_LIMITS.searchQuery.max}
-              disabled={loading}
-            />
-          </label>
-        </div>
-
-        {loading && <LoadingState message="Cargando pacientes…" />}
-        {!loading && error && <ErrorState message={error} onRetry={() => reload()} title="No se pudo cargar el listado" />}
-        {!loading && !error && patients.length === 0 && (
-          <EmptyState
-            icon="users"
-            title={query ? 'Sin resultados' : 'Aún no hay pacientes'}
-            text={query ? 'Ningún paciente coincide con tu búsqueda.' : 'Cuando registres pacientes aparecerán aquí.'}
-          />
+        {canManageConsents && (
+          <div className="module-tabs consent-tabs" role="tablist" aria-label="Secciones de pacientes">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={patientsTab === 'directory'}
+              className={patientsTab === 'directory' ? 'module-tabs__active' : ''}
+              onClick={() => setPatientsTab('directory')}
+            >
+              Directorio
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={patientsTab === 'pending'}
+              className={patientsTab === 'pending' ? 'module-tabs__active' : ''}
+              onClick={() => setPatientsTab('pending')}
+            >
+              Autorizaciones pendientes
+            </button>
+          </div>
         )}
-        {!loading && !error && patients.length > 0 && (
+
+        {(!canManageConsents || patientsTab === 'directory') && (
           <>
-            <div className="table-wrap">
-              <table className="table table--responsive">
-                <thead>
-                  <tr>
-                    <th scope="col">Paciente</th>
-                    <th scope="col">Documento</th>
-                    <th scope="col">Contacto</th>
-                    <th scope="col">Nacimiento</th>
-                    <th scope="col">EPS</th>
-                    <th scope="col">Alertas</th>
-                    <th scope="col">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {patients.map((patient) => (
-                    <tr key={patient.id}>
-                      <td data-label="Paciente">
-                        <span className="cell-strong">{patientName(patient)}</span>
-                        {patient.is_minor && <span className="badge badge--warning patient-minor-badge">Menor</span>}
-                      </td>
-                      <td data-label="Documento">{patientDocument(patient)}</td>
-                      <td data-label="Contacto">
-                        <span className="cell-wrap">{patient.email || '—'}</span>
-                        <span className="cell-wrap module-muted">{patient.phone_number || '—'}</span>
-                      </td>
-                      <td data-label="Nacimiento">{patient.birth_date || '—'}</td>
-                      <td data-label="EPS">{patient.eps || '—'}</td>
-                      <td data-label="Alertas">
-                        {hasMedicalAlerts(patient)
-                          ? <span className="badge badge--warning">Sí</span>
-                          : <span className="module-muted">—</span>}
-                      </td>
-                      <td data-label="Acciones">
-                        <button type="button" className="btn btn--ghost btn--sm" onClick={() => openPatient(patient)}>
-                          <Icon name="eye" size={15} /> {canEdit ? 'Ver / editar' : 'Ver ficha'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="module-toolbar">
+              <h2 className="panel__title">Directorio de pacientes</h2>
+              <label className="search module-search">
+                <Icon name="search" size={17} />
+                <input
+                  className="search__input"
+                  type="search"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Buscar por nombre, correo o documento"
+                  aria-label="Buscar pacientes"
+                  maxLength={FIELD_LIMITS.searchQuery.max}
+                  disabled={loading}
+                />
+              </label>
             </div>
-            <div className="pagination" role="navigation" aria-label="Paginación de pacientes">
-              <span className="pagination__info">
-                {total > 0 ? `${offset + 1}–${Math.min(offset + LIMIT, total)} de ${total}` : '0 pacientes'}
-              </span>
-              <div className="pagination__actions">
-                <button type="button" className="btn btn--secondary btn--sm" onClick={() => setOffset((current) => Math.max(0, current - LIMIT))} disabled={offset === 0 || loading}>
-                  Anterior
-                </button>
-                <span className="pagination__page">Página {page} de {pages}</span>
-                <button type="button" className="btn btn--secondary btn--sm" onClick={() => setOffset((current) => current + LIMIT)} disabled={offset + LIMIT >= total || loading}>
-                  Siguiente
-                </button>
-              </div>
-            </div>
+
+            {loading && <LoadingState message="Cargando pacientes…" />}
+            {!loading && error && <ErrorState message={error} onRetry={() => reload()} title="No se pudo cargar el listado" />}
+            {!loading && !error && patients.length === 0 && (
+              <EmptyState
+                icon="users"
+                title={query ? 'Sin resultados' : 'Aún no hay pacientes'}
+                text={query ? 'Ningún paciente coincide con tu búsqueda.' : 'Cuando registres pacientes aparecerán aquí.'}
+              />
+            )}
+            {!loading && !error && patients.length > 0 && (
+              <>
+                <div className="table-wrap">
+                  <table className="table table--responsive">
+                    <thead>
+                      <tr>
+                        <th scope="col">Paciente</th>
+                        <th scope="col">Documento</th>
+                        <th scope="col">Contacto</th>
+                        <th scope="col">Nacimiento</th>
+                        <th scope="col">EPS</th>
+                        <th scope="col">Alertas</th>
+                        <th scope="col">Acciones</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {patients.map((patient) => (
+                        <tr key={patient.id}>
+                          <td data-label="Paciente">
+                            <span className="cell-strong">{patientName(patient)}</span>
+                            {patient.is_minor && <span className="badge badge--warning patient-minor-badge">Menor</span>}
+                          </td>
+                          <td data-label="Documento">{patientDocument(patient)}</td>
+                          <td data-label="Contacto">
+                            <span className="cell-wrap">{patient.email || '—'}</span>
+                            <span className="cell-wrap module-muted">{patient.phone_number || '—'}</span>
+                          </td>
+                          <td data-label="Nacimiento">{patient.birth_date || '—'}</td>
+                          <td data-label="EPS">{patient.eps || '—'}</td>
+                          <td data-label="Alertas">
+                            {hasMedicalAlerts(patient)
+                              ? <span className="badge badge--warning">Sí</span>
+                              : <span className="module-muted">—</span>}
+                          </td>
+                          <td data-label="Acciones">
+                            <button type="button" className="btn btn--ghost btn--sm" onClick={() => openPatient(patient)}>
+                              <Icon name="eye" size={15} /> {canEdit ? 'Ver / editar' : 'Ver ficha'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="pagination" role="navigation" aria-label="Paginación de pacientes">
+                  <span className="pagination__info">
+                    {total > 0 ? `${offset + 1}–${Math.min(offset + LIMIT, total)} de ${total}` : '0 pacientes'}
+                  </span>
+                  <div className="pagination__actions">
+                    <button type="button" className="btn btn--secondary btn--sm" onClick={() => setOffset((current) => Math.max(0, current - LIMIT))} disabled={offset === 0 || loading}>
+                      Anterior
+                    </button>
+                    <span className="pagination__page">Página {page} de {pages}</span>
+                    <button type="button" className="btn btn--secondary btn--sm" onClick={() => setOffset((current) => current + LIMIT)} disabled={offset + LIMIT >= total || loading}>
+                      Siguiente
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </>
+        )}
+
+        {canManageConsents && patientsTab === 'pending' && (
+          <PendingConsentsPanel
+            refreshKey={consentRefreshKey}
+            canOpenRegistration={canView}
+            loadingPatientId={pendingRegistrationLoadingId}
+            registrationError={pendingRegistrationError}
+            onRegister={openPendingConsent}
+          />
         )}
       </section>
 
       <WhatsAppDialog
+        key={consentRefreshKey}
         open={Boolean(whatsappTarget)}
         target={whatsappTarget}
         onClose={() => setWhatsappTarget(null)}
       />
+      {consentDialog && (
+        <ConsentDialog
+          open
+          patient={consentDialog.patient}
+          mode={consentDialog.mode}
+          canSkip={consentDialog.canSkip}
+          onClose={() => setConsentDialog(null)}
+          onRefresh={refreshConsentData}
+          onSuccess={handleConsentSuccess}
+        />
+      )}
     </>
   );
 }

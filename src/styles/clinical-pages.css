@@ -1110,6 +1110,125 @@
   border-top: 1px solid var(--border);
 }
 
+.consent-card {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0;
+  padding: 16px;
+  border-left: 4px solid var(--border);
+}
+
+.consent-card--danger {
+  border-left-color: var(--danger);
+}
+
+.consent-card--warning {
+  border-left-color: var(--warning);
+}
+
+.consent-card--success {
+  border-left-color: var(--success);
+}
+
+.consent-card__status {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.consent-card__status p,
+.consent-card__readonly {
+  overflow-wrap: anywhere;
+}
+
+.consent-card__status--danger p {
+  color: var(--danger);
+}
+
+.consent-card__status--warning p {
+  color: var(--warning);
+}
+
+.consent-card__status--success p {
+  color: var(--success);
+}
+
+.consent-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.consent-card__readonly {
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.consent-history {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.consent-history__table td {
+  overflow-wrap: anywhere;
+}
+
+.consent-history__table td > span {
+  display: block;
+}
+
+.consent-tabs {
+  margin: 0 0 16px;
+}
+
+.consent-pending__table td,
+.consent-pending__table th {
+  overflow-wrap: anywhere;
+}
+
+.consent-modal {
+  width: min(720px, calc(100vw - 32px));
+  max-height: min(90vh, 900px);
+  overflow: auto;
+}
+
+.consent-modal__patient {
+  overflow-wrap: anywhere;
+}
+
+.consent-modal__patient + .form {
+  margin-top: 12px;
+}
+
+.consent-policy__text {
+  max-height: 240px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.consent-policy {
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .consent-card > .module-section-heading {
+    align-items: flex-start;
+  }
+
+  .consent-card__actions {
+    align-items: stretch;
+  }
+
+  .consent-modal {
+    padding: 18px;
+  }
+}
+
 .billing-patient-statement > .panel__title {
   margin-bottom: 10px;
 }

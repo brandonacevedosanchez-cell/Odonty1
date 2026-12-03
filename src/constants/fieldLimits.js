@@ -83,7 +83,7 @@ export const FIELD_LIMITS = Object.freeze({
   notificationTitle: limit(150, 'ui', { min: 3 }),
   notificationMessage: limit(1000, 'ui', { min: 3 }),
 
-  // ---------- Facturación y política de datos ----------
+  // ---------- Facturación, autorizaciones y política de datos ----------
   invoicePrefix: limit(10, 'contrato'),
   invoiceFooter: limit(1000, 'contrato'),
   invoiceSearch: limit(50, 'contrato'),
@@ -99,7 +99,14 @@ export const FIELD_LIMITS = Object.freeze({
   expenseSupplier: limit(150, 'contrato'),
   expenseSupplierInvoice: limit(60, 'contrato'),
   expenseVoidReason: limit(500, 'contrato', { min: 5 }),
-  policyVersion: limit(20, 'contrato'),
+  consentMethod: limit(null, 'contrato'),
+  signerName: limit(150, 'contrato', { min: 3 }),
+  signerDocument: limit(20, 'contrato', { min: 5 }),
+  signerRelationship: limit(50, 'contrato'),
+  evidenceUrl: limit(500, 'contrato'),
+  consentNotes: limit(1000, 'contrato'),
+  revokeReason: limit(500, 'contrato', { min: 5 }),
+  policyVersion: limit(20, 'contrato', { min: 1 }),
   policyText: limit(20000, 'contrato', { min: 100 }),
 
   // ---------- Buscadores ----------

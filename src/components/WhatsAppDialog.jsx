@@ -128,7 +128,8 @@ export default function WhatsAppDialog({ open, target, onClose }) {
   const appointmentPurposes = purposes.filter((item) => purposeAppliesTo(item, 'appointment'));
   const phoneNotWhatsApp = isPhoneNotWhatsApp(error);
   const editPatientId = target?.patientId ?? (target?.type === 'patient' ? target.id : null);
-  const showConsentWarning = link && (link.consent_valid === false || Boolean(link.aviso));
+  const consentValid = link?.consent_valid ?? link?.has_valid_consent;
+  const showConsentWarning = Boolean(link && consentValid === false);
 
   function handleTextBlur() {
     if (!link || loading) return;
@@ -226,7 +227,7 @@ export default function WhatsAppDialog({ open, target, onClose }) {
             </dl>
 
             {showConsentWarning && (
-              <Alert type={link.consent_valid === false ? 'warning' : 'info'}>
+              <Alert type="warning">
                 {link.aviso || 'No hay una autorización de datos vigente para este paciente (Ley 1581).'}
               </Alert>
             )}
