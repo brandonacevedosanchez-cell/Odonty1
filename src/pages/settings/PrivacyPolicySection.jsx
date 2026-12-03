@@ -138,7 +138,7 @@ export default function PrivacyPolicySection() {
             <h3 className="panel__title">Publicar una versión nueva</h3>
             {error && <Alert type="error">{error}</Alert>}
             {subscriptionReadOnly && (
-              <Alert type="error">La suscripción está en modo solo lectura; no se puede publicar una política.</Alert>
+              <Alert type="error">Tu suscripción está en solo lectura. Revisa Configuración.</Alert>
             )}
             <label className="field">
               <span className="field__label">Versión</span>

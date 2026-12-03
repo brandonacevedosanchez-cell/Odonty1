@@ -254,7 +254,7 @@ function MfaPanel() {
       </div>
 
       {subscriptionReadOnly && (
-        <Alert type="error">La suscripción está en modo solo lectura; no se pueden cambiar los ajustes de seguridad.</Alert>
+        <Alert type="error">Tu suscripción está en solo lectura. Revisa Configuración.</Alert>
       )}
       {PREVIEW_MODE && <Alert type="info">La configuración de MFA no está disponible en la vista previa.</Alert>}
       {unavailable && <UnavailableNotice />}
@@ -543,7 +543,7 @@ export default function SecuritySection() {
         ) : (
           <Alert type={subscriptionReadOnly ? 'error' : 'info'}>
             {subscriptionReadOnly
-              ? 'La suscripción está en modo solo lectura; no se puede cambiar la contraseña.'
+              ? 'Tu suscripción está en solo lectura. Revisa Configuración.'
               : 'El cambio de contraseña no está disponible en la vista previa de solo lectura.'}
           </Alert>
         )}

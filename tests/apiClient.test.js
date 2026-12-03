@@ -217,6 +217,20 @@ test('envía Authorization: Bearer en rutas protegidas', async () => {
   assert.equal(calls[0].auth, 'Bearer tok');
 });
 
+test('en modo cookies no guarda tokens ni envía Bearer', async () => {
+  tokens.setTokens({ access_token: 'stale', refresh_token: 'stale' });
+  tokens.storeLoginTokens(
+    { access_token: 'nuevo', refresh_token: 'nuevo' },
+    { enabled: false },
+  );
+  assert.equal(tokens.getAccessToken(), null);
+  assert.equal(tokens.getRefreshToken(), null);
+
+  mockFetch(() => json(200, []));
+  await request('/users');
+  assert.equal(calls[0].auth, undefined);
+});
+
 test('una señal AbortSignal cancela la petición en curso', async () => {
   const controller = new AbortController();
   let fetchSignal;

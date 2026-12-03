@@ -76,6 +76,9 @@ export const FIELD_LIMITS = Object.freeze({
   cupsCode: limit(6, 'contrato'),
   odontogramNotes: limit(500, 'ui'),
 
+  // ---------- WhatsApp ----------
+  whatsappText: limit(1000, 'contrato'),
+
   // ---------- Notificaciones ----------
   notificationTitle: limit(150, 'ui', { min: 3 }),
   notificationMessage: limit(1000, 'ui', { min: 3 }),

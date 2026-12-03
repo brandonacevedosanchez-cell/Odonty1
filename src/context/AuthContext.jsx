@@ -5,6 +5,7 @@ import { getSubscriptionStatus } from '../services/subscriptionsService.js';
 import { hasSessionCookie } from '../services/cookies.js';
 import { getRefreshToken, clearTokens } from '../services/tokenStorage.js';
 import { PREVIEW_MODE, PREVIEW_USER } from '../config/preview.js';
+import { AUTH_TOKENS_IN_BODY } from '../config/env.js';
 import { getErrorMessage } from '../utils/errors.js';
 import { useToast } from './ToastContext.jsx';
 
@@ -27,7 +28,6 @@ export function AuthProvider({ children }) {
   const [subscriptionError, setSubscriptionError] = useState('');
   const userRef = useRef(null);
   userRef.current = user;
-  const subscriptionNoticeShown = useRef(false);
   const subscriptionRequestId = useRef(0);
 
   const resetSession = useCallback(() => {
@@ -38,7 +38,6 @@ export function AuthProvider({ children }) {
     setSubscription(null);
     setSubscriptionLoading(false);
     setSubscriptionError('');
-    subscriptionNoticeShown.current = false;
   }, []);
 
   const refreshSubscription = useCallback(async () => {
@@ -75,12 +74,10 @@ export function AuthProvider({ children }) {
       message,
     }));
     setSubscriptionError('');
-    if (!subscriptionNoticeShown.current) {
-      subscriptionNoticeShown.current = true;
-      toast.error(message);
-    }
+    // Sin aviso global: la acción que provocó el 402 muestra el mensaje junto a
+    // su botón y los formularios se deshabilitan con `subscriptionReadOnly`.
     refreshSubscription().catch(() => {});
-  }, [refreshSubscription, toast]);
+  }, [refreshSubscription]);
 
   // Reacciones globales de la capa HTTP.
   useEffect(() => {
@@ -93,7 +90,7 @@ export function AuthProvider({ children }) {
       onPasswordChangeRequired: () => {
         setUser((current) => (current ? { ...current, must_change_password: true } : current));
       },
-      // 402 SUBSCRIPTION_READ_ONLY: aviso global una sola vez por carga de la app.
+      // 402 SUBSCRIPTION_READ_ONLY: solo actualiza el estado; cada acción muestra su mensaje.
       onSubscriptionReadOnly: handleSubscriptionReadOnly,
     });
   }, [handleSubscriptionReadOnly, resetSession, toast]);
@@ -118,9 +115,10 @@ export function AuthProvider({ children }) {
       setStatus('authenticated');
       return;
     }
-    // Restaura la sesión si hay cookies del contrato nuevo o, durante la migración,
-    // un refresh token local (modo Bearer anterior).
-    if (!getRefreshToken() && !hasSessionCookie()) {
+    // Restaura la sesión si hay cookies del contrato nuevo o, solo en el modo de
+    // compatibilidad, un refresh token local (modo Bearer anterior).
+    const hasLegacyRefresh = AUTH_TOKENS_IN_BODY && Boolean(getRefreshToken());
+    if (!hasLegacyRefresh && !hasSessionCookie()) {
       setStatus('unauthenticated');
       return;
     }

@@ -100,7 +100,7 @@ export default function AccountSection() {
             className="btn btn--secondary btn--sm"
             onClick={startEditing}
             disabled={subscriptionReadOnly}
-            title={subscriptionReadOnly ? 'La suscripción está en modo solo lectura.' : undefined}
+            title={subscriptionReadOnly ? 'Tu suscripción está en solo lectura. Revisa Configuración.' : undefined}
           >
             Editar
           </button>
@@ -108,7 +108,7 @@ export default function AccountSection() {
       </div>
 
       {subscriptionReadOnly && (
-        <Alert type="error">La suscripción está en modo solo lectura; no se pueden editar tus datos.</Alert>
+        <Alert type="error">Tu suscripción está en solo lectura. Revisa Configuración.</Alert>
       )}
       {unavailable && <UnavailableNotice />}
       {formError && <Alert type="error">{formError}</Alert>}

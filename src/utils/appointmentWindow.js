@@ -61,6 +61,17 @@ const BLOCKED_STATUS_MESSAGES = {
   no_asistio: 'El paciente no asistió a esta cita: no se pueden registrar datos clínicos.',
 };
 
+/** Las citas canceladas o no asistidas no se ofrecen para registrar datos clínicos. */
+export function isAppointmentSelectable(appointment) {
+  return !Object.prototype.hasOwnProperty.call(BLOCKED_STATUS_MESSAGES, appointment?.status);
+}
+
+/** Texto adicional para el selector: marca las citas fuera de la ventana de registro. */
+export function appointmentWindowLabel(appointment, now = new Date()) {
+  if (!isAppointmentSelectable(appointment)) return 'no disponible';
+  return evaluateRegistrationWindow(appointment, now).allowed ? '' : 'fuera de horario';
+}
+
 /**
  * Evalúa si la cita permite registrar en este momento.
  * Devuelve { allowed, reason, suggestsClarification, startsAt, closesAt }.

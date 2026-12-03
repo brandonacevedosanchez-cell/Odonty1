@@ -110,7 +110,7 @@ export default function ClinicConfigPanel({ kind, title, description, fields }) 
           {error && <Alert type="error">{error}</Alert>}
           {!canEdit && <Alert type="info">Solo un usuario con permiso de configuración puede modificar estos datos.</Alert>}
           {subscriptionReadOnly && canEdit && (
-            <Alert type="error">La suscripción está en modo solo lectura; no se pueden guardar cambios.</Alert>
+            <Alert type="error">Tu suscripción está en solo lectura. Revisa Configuración.</Alert>
           )}
 
           <div className="module-form-grid">

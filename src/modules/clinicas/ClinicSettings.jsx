@@ -141,7 +141,7 @@ export default function ClinicSettings() {
             {error && <Alert type="error">{error}</Alert>}
             {!canEdit && <Alert type="info">Puedes consultar estos datos; solo un usuario con permiso de configuración puede modificarlos.</Alert>}
             {subscriptionReadOnly && canEdit && (
-              <Alert type="error">La suscripción está en modo solo lectura; no se pueden guardar cambios.</Alert>
+              <Alert type="error">Tu suscripción está en solo lectura. Revisa Configuración.</Alert>
             )}
             <div className="module-form-grid">
               {CLINIC_PROFILE_FIELDS.map((field) => (

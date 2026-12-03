@@ -141,6 +141,9 @@ export const ROLE_PERMISSIONS = {
     PERMISSIONS.CLINICAL_HISTORY_CREATE,
     PERMISSIONS.ODONTOGRAM_VIEW,
     PERMISSIONS.ODONTOGRAM_CREATE,
+    PERMISSIONS.CONTROLS_VIEW,
+    PERMISSIONS.CONTROLS_CREATE,
+    PERMISSIONS.CONTROLS_EDIT,
     PERMISSIONS.NOTIFICATIONS_VIEW,
   ],
   [ROLES.RECEPCIONISTA]: [
@@ -168,7 +171,7 @@ export const ROLE_DESCRIPTIONS = {
   [ROLES.ADMIN]:
     'Administra usuarios y la configuración REPS de su clínica, y accede a pacientes, citas, historia clínica, odontograma, facturación y notificaciones.',
   [ROLES.ODONTOLOGO]:
-    'Acceso a pacientes, agenda, historia clínica y odontograma. Puede registrar consultas y hallazgos clínicos.',
+    'Acceso a pacientes, agenda, historia clínica, odontograma y controles. Puede registrar consultas, hallazgos clínicos y controles.',
   [ROLES.RECEPCIONISTA]:
     'Acceso a pacientes, agenda, facturación y notificaciones. Puede registrar pacientes y gestionar citas.',
 };

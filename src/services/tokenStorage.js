@@ -4,6 +4,8 @@
 //    localStorage compartido entre pestañas provocaría invalidaciones cruzadas.
 // Los tokens nunca se muestran en la interfaz ni se escriben en consola.
 
+import { AUTH_TOKENS_IN_BODY } from '../config/env.js';
+
 const REFRESH_KEY = 'odonty.refresh_token';
 
 let accessToken = null;
@@ -63,3 +65,20 @@ export function clearTokens() {
     }
   }
 }
+
+/**
+ * Guarda los tokens devueltos por login/MFA solo si el backend usa el modo de
+ * compatibilidad `AUTH_TOKENS_IN_BODY=true`. En el modo normal (cookies httpOnly)
+ * no se guarda nada y se elimina cualquier token heredado de una versión anterior.
+ */
+export function storeLoginTokens(data, { enabled = AUTH_TOKENS_IN_BODY } = {}) {
+  if (!enabled) {
+    clearTokens();
+    return;
+  }
+  setTokens(data ?? {});
+}
+
+// Migración: si la aplicación corre en modo cookies, purga tokens antiguos que
+// hayan quedado en sessionStorage de versiones anteriores.
+if (!AUTH_TOKENS_IN_BODY) clearTokens();

@@ -36,8 +36,14 @@ test('la matriz clínica del odontólogo incluye agenda, historia y odontograma 
     PERMISSIONS.CLINICAL_HISTORY_CREATE,
     PERMISSIONS.ODONTOGRAM_VIEW,
     PERMISSIONS.ODONTOGRAM_CREATE,
+    PERMISSIONS.CONTROLS_VIEW,
+    PERMISSIONS.CONTROLS_CREATE,
+    PERMISSIONS.CONTROLS_EDIT,
     PERMISSIONS.NOTIFICATIONS_VIEW,
   ]);
+  assert.ok(getPermissions(dentist).includes(PERMISSIONS.CONTROLS_VIEW));
+  assert.ok(getPermissions(dentist).includes(PERMISSIONS.CONTROLS_CREATE));
+  assert.ok(getPermissions(dentist).includes(PERMISSIONS.CONTROLS_EDIT));
   assert.ok(!getPermissions(dentist).includes(PERMISSIONS.USERS_VIEW));
   assert.deepEqual(assignableRoles(dentist), []);
 });

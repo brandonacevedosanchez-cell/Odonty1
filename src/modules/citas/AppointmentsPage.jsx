@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import { Alert, EmptyState, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import { FieldError } from '../../components/FormField.jsx';
 import Icon from '../../components/Icon.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
+import WhatsAppButton from '../../components/WhatsAppButton.jsx';
+import WhatsAppDialog from '../../components/WhatsAppDialog.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
@@ -22,9 +24,11 @@ import {
 } from '../../services/appointmentsService.js';
 import { listPatients } from '../../services/patientsService.js';
 import { listUsers } from '../../services/usersService.js';
+import { appointmentListParams, isOdontologo } from '../../utils/appointmentScope.js';
 import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { validateCancellationReason } from '../../utils/validators.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
+import { whatsappAccess } from '../../utils/whatsapp.js';
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const MONTHS = new Intl.DateTimeFormat('es-CO', { month: 'long', year: 'numeric' });
@@ -84,13 +88,17 @@ export default function AppointmentsPage() {
   const toast = useToast();
   const { can, user } = usePermissions();
   const subscriptionReadOnly = useSubscriptionReadOnly();
+  const location = useLocation();
+  const quickCreateHandled = useRef('');
   const canView = can(PERMISSIONS.APPOINTMENTS_VIEW);
   const canCreate = can(PERMISSIONS.APPOINTMENTS_CREATE);
   const canEdit = can(PERMISSIONS.APPOINTMENTS_EDIT);
   const canViewAudit = can(PERMISSIONS.AUDIT_VIEW);
   const canListUsers = can(PERMISSIONS.USERS_VIEW);
+  const whatsapp = whatsappAccess(can);
 
   const [view, setView] = useState('month');
+  const [showAllAgenda, setShowAllAgenda] = useState(false);
   const [date, setDate] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState(() => new Date());
   const [formOpen, setFormOpen] = useState(false);
@@ -104,8 +112,17 @@ export default function AppointmentsPage() {
   const [dialogError, setDialogError] = useState('');
   const [dialogFieldErrors, setDialogFieldErrors] = useState({});
   const [dialogSaving, setDialogSaving] = useState(false);
+  const [whatsappTarget, setWhatsappTarget] = useState(null);
 
-  const appointmentsQuery = useAsync(() => listAppointments(), { enabled: canView });
+  // El odontólogo ve por defecto solo sus citas; puede pedir toda la agenda.
+  const appointmentParams = useMemo(
+    () => appointmentListParams(user, { viewAll: showAllAgenda }),
+    [user, showAllAgenda],
+  );
+  const appointmentsQuery = useAsync(
+    () => listAppointments(appointmentParams),
+    { enabled: canView, deps: [appointmentParams] },
+  );
   const patientsQuery = useAsync(() => listPatients({ limit: 100 }), { enabled: canView });
   // `users.view` no lo tienen todos los roles que agendan. Si no se puede listar,
   // se ofrecen los odontólogos ya presentes en la agenda y el usuario actual.
@@ -180,6 +197,15 @@ export default function AppointmentsPage() {
     setFormFieldErrors({});
     setFormOpen(true);
   }
+
+  // Acceso rápido del tablero: /citas?nuevo=1 abre el formulario una vez por navegación.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('nuevo') !== '1' || quickCreateHandled.current === location.key) return;
+    quickCreateHandled.current = location.key;
+    if (!canCreate || subscriptionReadOnly) return;
+    openCreate(new Date());
+  }, [canCreate, location.key, location.search, subscriptionReadOnly]);
 
   const updateForm = (field) => (event) => {
     setValues((current) => ({ ...current, [field]: event.target.value }));
@@ -404,6 +430,17 @@ export default function AppointmentsPage() {
             <h2 className="calendar-title">
               {view === 'month' ? MONTHS.format(date) : view === 'week' ? `Semana del ${weekDates[0].toLocaleDateString('es-CO')}` : LONG_DATE.format(date)}
             </h2>
+            {isOdontologo(user) && (
+              <label className="checks__item calendar-scope-toggle">
+                <input
+                  type="checkbox"
+                  checked={showAllAgenda}
+                  onChange={(event) => setShowAllAgenda(event.target.checked)}
+                  disabled={appointmentsQuery.loading}
+                />
+                <span>Ver toda la agenda</span>
+              </label>
+            )}
           </div>
           <div className="module-segmented" role="group" aria-label="Vista de agenda">
             {['month', 'week', 'day'].map((option) => (
@@ -511,8 +548,17 @@ export default function AppointmentsPage() {
                     <p className="module-muted">Motivo de cancelación: {appointment.cancellation_reason}</p>
                   )}
                 </div>
-                {(canEdit || canViewAudit) && (
+                {(whatsapp.appointment || canEdit || canViewAudit) && (
                   <div className="appointment-card__actions">
+                    {whatsapp.appointment && (
+                      <WhatsAppButton
+                        onClick={() => setWhatsappTarget({
+                          type: 'appointment',
+                          id: appointment.id,
+                          patientId: appointment.patient_id,
+                        })}
+                      />
+                    )}
                     {canViewAudit && (
                       <Link
                         className="btn btn--ghost btn--sm"
@@ -612,6 +658,12 @@ export default function AppointmentsPage() {
         </label>
         <p className="field__hint">El servidor valida los cambios de estado permitidos para cada cita.</p>
       </ConfirmDialog>
+
+      <WhatsAppDialog
+        open={Boolean(whatsappTarget)}
+        target={whatsappTarget}
+        onClose={() => setWhatsappTarget(null)}
+      />
     </>
   );
 }

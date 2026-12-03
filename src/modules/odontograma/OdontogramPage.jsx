@@ -18,7 +18,8 @@ import {
   getOdontogramHistory,
 } from '../../services/odontogramService.js';
 import { listPatients } from '../../services/patientsService.js';
-import { evaluateRegistrationWindow } from '../../utils/appointmentWindow.js';
+import { appointmentListParams } from '../../utils/appointmentScope.js';
+import { appointmentWindowLabel, evaluateRegistrationWindow, isAppointmentSelectable } from '../../utils/appointmentWindow.js';
 import { getErrorMessage, getFieldErrors, getFormErrorMessage } from '../../utils/errors.js';
 import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import { formatDateTime } from '../../utils/format.js';
@@ -60,7 +61,7 @@ function ToothButton({ number, arch, dentition, selected, hasFinding, onSelect }
 
 export default function OdontogramPage() {
   const toast = useToast();
-  const { can } = usePermissions();
+  const { can, user } = usePermissions();
   const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.ODONTOGRAM_VIEW);
   const canCreate = can(PERMISSIONS.ODONTOGRAM_CREATE);
@@ -119,13 +120,23 @@ export default function OdontogramPage() {
   const historyPages = Math.max(1, Math.ceil(historyTotal / HISTORY_LIMIT));
   const historyPage = Math.floor(historyOffset / HISTORY_LIMIT) + 1;
 
+  // El odontólogo solo puede seleccionar sus propias citas (el backend da 403
+  // si intenta registrar un hallazgo sobre la cita de otro odontólogo).
+  const appointmentParams = useMemo(
+    () => appointmentListParams(user, { patientId: selectedPatient?.id }),
+    [user, selectedPatient?.id],
+  );
   const appointmentsQuery = useAsync(
-    () => listAppointments({ patientId: selectedPatient?.id }),
-    { enabled: Boolean(selectedPatient?.id) && formOpen, deps: [selectedPatient?.id, formOpen] },
+    () => listAppointments(appointmentParams),
+    { enabled: Boolean(selectedPatient?.id) && formOpen, deps: [appointmentParams, formOpen] },
   );
   const appointments = useMemo(
     () => (Array.isArray(appointmentsQuery.data) ? appointmentsQuery.data : []),
     [appointmentsQuery.data],
+  );
+  const selectableAppointments = useMemo(
+    () => appointments.filter(isAppointmentSelectable),
+    [appointments],
   );
   const selectedAppointment = useMemo(
     () => appointments.find((appointment) => String(appointment.id) === String(values.appointment_id)) ?? null,
@@ -550,14 +561,18 @@ export default function OdontogramPage() {
                             <span className="field__label">Cita asociada</span>
                             <select className="input" value={values.appointment_id} onChange={(event) => { setValues((v) => ({ ...v, appointment_id: event.target.value })); setFieldErrors((current) => ({ ...current, appointment_id: '' })); setFormError(''); }} disabled={saving} required>
                               <option value="">Selecciona una cita</option>
-                              {appointments.map((appointment) => (
-                                <option key={appointment.id} value={appointment.id}>
-                                  {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)} · {appointmentStatusLabel(appointment.status)}
-                                </option>
-                              ))}
+                              {selectableAppointments.map((appointment) => {
+                                const windowLabel = appointmentWindowLabel(appointment);
+                                return (
+                                  <option key={appointment.id} value={appointment.id}>
+                                    {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)} · {appointmentStatusLabel(appointment.status)}
+                                    {windowLabel ? ` · ${windowLabel}` : ''}
+                                  </option>
+                                );
+                              })}
                             </select>
                             <FieldError error={fieldErrors.appointment_id} />
-                            {!appointmentsQuery.loading && appointments.length === 0 && (
+                            {!appointmentsQuery.loading && selectableAppointments.length === 0 && (
                               <span className="field__hint">El paciente no tiene citas activas.</span>
                             )}
                           </label>

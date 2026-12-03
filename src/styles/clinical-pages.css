@@ -80,6 +80,20 @@
   text-transform: capitalize;
 }
 
+.calendar-scope-toggle {
+  gap: 6px;
+  padding: 6px 10px;
+  color: var(--slate-700);
+  background: var(--slate-50);
+  border: 1px solid var(--slate-200);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.calendar-scope-toggle input {
+  margin: 0;
+}
+
 .module-segmented,
 .module-tabs {
   display: inline-flex;
