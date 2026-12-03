@@ -1,4 +1,4 @@
-import { API_URL } from '../config/env.js';
+import { API_URL, AUTH_TOKENS_IN_BODY } from '../config/env.js';
 import { ApiError, PASSWORD_CHANGE_REQUIRED } from '../utils/errors.js';
 import { CSRF_HEADER, CSRF_METHODS, getCsrfToken } from './cookies.js';
 import * as tokens from './tokenStorage.js';
@@ -90,7 +90,8 @@ async function send(path, { method = 'GET', body, token, withMeta = false, respo
     if (response.status === 403 && error.code === PASSWORD_CHANGE_REQUIRED) {
       handlers.onPasswordChangeRequired();
     }
-    // 402 SUBSCRIPTION_READ_ONLY: aviso global (la UI decide qué deshabilitar).
+    // 402 SUBSCRIPTION_READ_ONLY: el contexto actualiza el estado y la acción
+    // que falló muestra el mensaje junto a su botón (sin banner global).
     if (response.status === 402 && error.code === SUBSCRIPTION_READ_ONLY) {
       handlers.onSubscriptionReadOnly(detail);
     }
@@ -111,7 +112,7 @@ let sessionEpoch = 0;
  *  2. Compatibilidad Bearer: si falla y aún hay refresh token local, reintenta con body.
  */
 async function requestRefresh() {
-  const legacyRefreshToken = tokens.getRefreshToken();
+  const legacyRefreshToken = AUTH_TOKENS_IN_BODY ? tokens.getRefreshToken() : null;
 
   try {
     const data = await send('/auth/refresh', { method: 'POST' });
@@ -139,7 +140,7 @@ export function refreshSession() {
   refreshPromise = (async () => {
     try {
       const data = await requestRefresh();
-      tokens.setTokens(data); // guarda el nuevo par si el backend aún lo devuelve
+      tokens.storeLoginTokens(data); // solo guarda si AUTH_TOKENS_IN_BODY=true
       sessionEpoch += 1;
       return tokens.getAccessToken();
     } catch (error) {

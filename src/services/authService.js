@@ -1,5 +1,6 @@
 import { request } from './apiClient.js';
 import * as tokens from './tokenStorage.js';
+import { AUTH_TOKENS_IN_BODY } from '../config/env.js';
 
 /**
  * POST /auth/login
@@ -17,7 +18,7 @@ export async function login(email, password) {
     return { mfaRequired: true, mfaToken: data.mfa_token };
   }
 
-  tokens.setTokens(data);
+  tokens.storeLoginTokens(data);
   return { mfaRequired: false };
 }
 
@@ -28,7 +29,7 @@ export async function verifyMfa(mfaToken, code) {
     body: { mfa_token: mfaToken, code },
     auth: false,
   });
-  tokens.setTokens(data);
+  tokens.storeLoginTokens(data);
 }
 
 /** GET /auth/me (funciona aunque must_change_password sea true). */
@@ -40,7 +41,7 @@ export const fetchMe = () => request('/auth/me');
  * refresh token local, se reintenta con { refresh_token }. Siempre limpia la sesión local.
  */
 export async function logout() {
-  const refreshToken = tokens.getRefreshToken();
+  const refreshToken = AUTH_TOKENS_IN_BODY ? tokens.getRefreshToken() : null;
   try {
     await request('/auth/logout', { method: 'POST', auth: false });
   } catch (error) {
