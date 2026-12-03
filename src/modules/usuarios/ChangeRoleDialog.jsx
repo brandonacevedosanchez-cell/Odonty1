@@ -31,7 +31,7 @@ export default function ChangeRoleDialog({ target, roleOptions, loading, error, 
       onConfirm={() => newRole && onConfirm(newRole)}
     >
       <p>
-        Vas a cambiar el rol de <strong>{target.full_name}</strong> ({target.email}).
+        Vas a cambiar el rol de <strong className="person-name">{target.full_name}</strong> ({target.email}).
       </p>
       <div className="role-change">
         <span>Rol actual</span>

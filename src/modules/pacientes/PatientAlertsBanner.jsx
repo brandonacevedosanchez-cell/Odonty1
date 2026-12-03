@@ -38,7 +38,7 @@ export default function PatientAlertsBanner({ patientId }) {
 
   return (
     <Alert type="info" className="alert--patient">
-      <strong>Alertas médicas de {data.full_name}</strong>
+      <strong className="person-name">Alertas médicas de {data.full_name}</strong>
       <p className="patient-alerts__intro">
         Revisa esta información antes de atender al paciente.
       </p>

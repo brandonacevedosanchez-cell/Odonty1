@@ -22,7 +22,9 @@ import {
   validateFullName,
   validateRole,
   normalizeAlphanumericDocument,
+  normalizePersonName,
   normalizePhone,
+  personNameInputHandlers,
 } from '../../utils/validators.js';
 
 const EMPTY = {
@@ -96,6 +98,10 @@ export default function CreateUserPage() {
     }));
     setServerErrors((current) => ({ ...current, [field]: '' }));
   };
+  const fullNameInput = personNameInputHandlers((value) => {
+    setValues((current) => ({ ...current, full_name: value }));
+    setServerErrors((current) => ({ ...current, full_name: '' }));
+  }, { maxLength: FIELD_LIMITS.fullName.max });
   const blur = (field) => () => setTouched((current) => ({ ...current, [field]: true }));
 
   async function handleSubmit(event) {
@@ -108,7 +114,7 @@ export default function CreateUserPage() {
     setSubmitting(true);
     try {
       await createUser({
-        full_name: values.full_name.trim(),
+        full_name: normalizePersonName(values.full_name),
         email: values.email.trim(),
         document_number: values.document_number.trim(),
         phone_number: values.phone_number.trim(),
@@ -158,7 +164,8 @@ export default function CreateUserPage() {
           <TextField
             label="Nombre completo"
             value={values.full_name}
-            onChange={update('full_name')}
+            onChange={fullNameInput.onChange}
+            onPaste={fullNameInput.onPaste}
             onBlur={blur('full_name')}
             error={showError('full_name')}
             autoComplete="off"

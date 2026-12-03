@@ -306,7 +306,7 @@ export default function DashboardPage() {
             {data.clinic_name || 'Clínica'}
             {data.date ? ` · ${dashboardDateLabel(data.date)}` : ''}
           </p>
-          <h1 className="dashboard-hero__title" id="dashboard-title">
+          <h1 className="dashboard-hero__title person-name" id="dashboard-title">
             {data.greeting || 'Hola'}, {data.user_name || user?.full_name || 'equipo'}
           </h1>
           <p className="dashboard-hero__text">

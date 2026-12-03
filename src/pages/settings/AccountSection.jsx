@@ -5,7 +5,7 @@ import { FieldError } from '../../components/FormField.jsx';
 import UnavailableNotice from '../../components/UnavailableNotice.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
-import { normalizePhone } from '../../utils/validators.js';
+import { normalizePersonName, normalizePhone, personNameInputHandlers } from '../../utils/validators.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { updateMe } from '../../services/authService.js';
@@ -65,7 +65,9 @@ export default function AccountSection() {
     if (Object.keys(nextErrors).length > 0) return;
 
     const payload = {};
-    if (values.full_name.trim() !== (user?.full_name ?? '').trim()) payload.full_name = values.full_name.trim();
+    if (values.full_name !== (user?.full_name ?? '')) {
+      payload.full_name = normalizePersonName(values.full_name);
+    }
     if (values.phone_number.trim() !== String(user?.phone_number ?? '').trim()) {
       payload.phone_number = values.phone_number.trim() || null;
     }
@@ -87,6 +89,11 @@ export default function AccountSection() {
       setSaving(false);
     }
   }
+
+  const fullNameInput = personNameInputHandlers((value) => {
+    setValues((current) => ({ ...current, full_name: value }));
+    setErrors((current) => ({ ...current, full_name: '' }));
+  }, { maxLength: maxLengthFor(FIELD_LIMITS.fullName, user?.full_name) });
 
   return (
     <section className="panel section" aria-labelledby="account-heading">
@@ -123,7 +130,8 @@ export default function AccountSection() {
                 className="input"
                 value={values.full_name}
                 maxLength={maxLengthFor(FIELD_LIMITS.fullName, user?.full_name)}
-                onChange={(event) => setValues((current) => ({ ...current, full_name: event.target.value }))}
+                onChange={fullNameInput.onChange}
+                onPaste={fullNameInput.onPaste}
                 disabled={saving || subscriptionReadOnly}
                 autoComplete="name"
               />
@@ -156,7 +164,7 @@ export default function AccountSection() {
         </form>
       ) : (
         <dl className="details">
-          <Row label="Nombre completo">{user?.full_name}</Row>
+          <Row label="Nombre completo"><span className="person-name">{user?.full_name || '—'}</span></Row>
           <Row label="Correo electrónico">{user?.email}</Row>
           <Row label="Documento">{user?.document_number}</Row>
           <Row label="Teléfono">{user?.phone_number}</Row>

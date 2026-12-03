@@ -321,7 +321,7 @@ export default function ClinicalHistoryPage() {
                   aria-pressed={selected?.id === patient.id}
                 >
                   <span className="result-item__main">
-                    <strong>{patient.full_name}</strong>
+                    <strong className="person-name">{patient.full_name}</strong>
                     <span className="module-muted">{patientLabel(patient)}</span>
                   </span>
                   <Icon name="arrow-right" size={16} />
@@ -336,7 +336,7 @@ export default function ClinicalHistoryPage() {
         <section className="panel section" aria-labelledby="clinical-history-heading">
           <div className="module-section-heading">
             <div>
-              <h2 className="panel__title" id="clinical-history-heading">{selected.full_name}</h2>
+              <h2 className="panel__title person-name" id="clinical-history-heading">{selected.full_name}</h2>
               <p className="module-muted">
                 {selected.document_type ? `${selected.document_type} ` : ''}{selected.document_number || 'Sin documento'} · {total} {total === 1 ? 'registro' : 'registros'}
               </p>

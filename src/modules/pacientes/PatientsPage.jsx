@@ -30,7 +30,10 @@ import { readPatientsQuery } from '../../utils/patientsSearch.js';
 import {
   normalizeAlphanumericDocument,
   normalizePatientDocument,
+  normalizePersonName,
+  normalizePersonNameForSubmit,
   normalizePhone,
+  personNameInputHandlers,
   validateContactPhone,
   validateDocument,
   validatePhone,
@@ -46,6 +49,7 @@ import {
   validateOptionalText,
   validatePatientDocument,
   validatePatientNotes,
+  validatePersonName,
   validateRequired,
 } from '../../utils/validators.js';
 import PatientClinicalFields, {
@@ -140,11 +144,13 @@ function guardianErrors(values, minor, initialValues = {}) {
   return {
     guardian_full_name:
       validateRequired(values.guardian_full_name, 'El nombre del responsable')
+      || validatePersonName(values.guardian_full_name, initialValues.guardian_full_name)
       || validateOptionalText(values.guardian_full_name, OPTIONAL_TEXT_LIMITS.guardian_full_name, 'El nombre del responsable', initialValues.guardian_full_name),
     guardian_document_number: validateDocument(values.guardian_document_number, initialValues.guardian_document_number),
     guardian_phone: validatePhone(values.guardian_phone, initialValues.guardian_phone),
     guardian_relationship:
       validateRequired(values.guardian_relationship, 'El parentesco')
+      || validatePersonName(values.guardian_relationship, initialValues.guardian_relationship, { lettersOnly: true })
       || validateOptionalText(values.guardian_relationship, OPTIONAL_TEXT_LIMITS.guardian_relationship, 'El parentesco', initialValues.guardian_relationship),
   };
 }
@@ -247,12 +253,14 @@ export default function PatientsPage() {
   const errors = useMemo(() => {
     const firstNameError = validateRequired(values.first_name, 'El nombre');
     const lastNameError = validateRequired(values.last_name, 'El apellido');
-    const namePartsError = !firstNameError && !lastNameError
+    const firstPersonNameError = validatePersonName(values.first_name);
+    const lastPersonNameError = validatePersonName(values.last_name);
+    const namePartsError = !firstNameError && !lastNameError && !firstPersonNameError && !lastPersonNameError
       ? validateNameParts(values.first_name, values.last_name)
       : '';
     return {
-      first_name: firstNameError || namePartsError,
-      last_name: lastNameError,
+      first_name: firstNameError || firstPersonNameError || namePartsError,
+      last_name: lastNameError || lastPersonNameError,
       document_type: validateRequired(values.document_type, 'El tipo de documento'),
       document_number: validatePatientDocument(values.document_number),
       email: validateEmail(values.email, FIELD_LIMITS.patientEmail),
@@ -297,24 +305,30 @@ export default function PatientsPage() {
     gender: validateRequired(editValues.gender, 'El sexo'),
     address: validateOptionalText(editValues.address, OPTIONAL_TEXT_LIMITS.address, 'La dirección', selected?.address),
     ...validatePatientMinistryFields(editValues),
-    guardian_full_name: validateOptionalText(
-      editValues.guardian_full_name,
-      OPTIONAL_TEXT_LIMITS.guardian_full_name,
-      'El nombre del responsable',
-      selected?.guardian_full_name,
-    ),
-    guardian_relationship: validateOptionalText(
+    guardian_full_name: validatePersonName(editValues.guardian_full_name, selected?.guardian_full_name)
+      || validateOptionalText(
+        editValues.guardian_full_name,
+        OPTIONAL_TEXT_LIMITS.guardian_full_name,
+        'El nombre del responsable',
+        selected?.guardian_full_name,
+      ),
+    guardian_relationship: validatePersonName(
+      editValues.guardian_relationship,
+      selected?.guardian_relationship,
+      { lettersOnly: true },
+    ) || validateOptionalText(
       editValues.guardian_relationship,
       OPTIONAL_TEXT_LIMITS.guardian_relationship,
       'El parentesco',
       selected?.guardian_relationship,
     ),
-    emergency_contact_name: validateOptionalText(
-      editValues.emergency_contact_name,
-      OPTIONAL_TEXT_LIMITS.emergency_contact_name,
-      'El nombre del contacto de emergencia',
-      selected?.emergency_contact_name,
-    ),
+    emergency_contact_name: validatePersonName(editValues.emergency_contact_name, selected?.emergency_contact_name)
+      || validateOptionalText(
+        editValues.emergency_contact_name,
+        OPTIONAL_TEXT_LIMITS.emergency_contact_name,
+        'El nombre del contacto de emergencia',
+        selected?.emergency_contact_name,
+      ),
     allergies: validateOptionalText(editValues.allergies, OPTIONAL_TEXT_LIMITS.allergies, 'Las alergias', selected?.allergies),
     current_medications: validateOptionalText(
       editValues.current_medications,
@@ -352,6 +366,10 @@ export default function PatientsPage() {
     }
     updateField(field, value);
   };
+  const personNameInput = (field, options = {}) => personNameInputHandlers(
+    (value) => updateField(field, value),
+    options,
+  );
   const blur = (field) => () => setTouched((current) => ({ ...current, [field]: true }));
 
   function openCreate() {
@@ -440,7 +458,7 @@ export default function PatientsPage() {
       }
 
       const patientPayload = {
-        full_name: fullName,
+        full_name: normalizePersonName(fullName),
         email: values.email.trim(),
         document_number: values.document_number.trim(),
         phone_number: values.phone_number.trim(),
@@ -458,10 +476,10 @@ export default function PatientsPage() {
         medical_conditions: values.medical_conditions || undefined,
         ...(createIsMinor
           ? {
-              guardian_full_name: values.guardian_full_name.trim(),
+              guardian_full_name: normalizePersonName(values.guardian_full_name),
               guardian_document_number: values.guardian_document_number.trim(),
               guardian_phone: values.guardian_phone.trim(),
-              guardian_relationship: values.guardian_relationship.trim(),
+              guardian_relationship: normalizePersonName(values.guardian_relationship, { lettersOnly: true }),
             }
           : {}),
       };
@@ -573,7 +591,21 @@ export default function PatientsPage() {
     setEditError('');
     setEditFieldErrors({});
     if (Object.values(editErrors).some(Boolean)) return;
-    const changes = buildPatientUpdate(selected, editValues);
+    const normalizedEditValues = { ...editValues };
+    const nameFields = [
+      ['full_name', false],
+      ['guardian_full_name', false],
+      ['guardian_relationship', true],
+      ['emergency_contact_name', false],
+    ];
+    nameFields.forEach(([field, lettersOnly]) => {
+      normalizedEditValues[field] = normalizePersonNameForSubmit(
+        editValues[field],
+        selected[field],
+        { lettersOnly },
+      );
+    });
+    const changes = buildPatientUpdate(selected, normalizedEditValues);
     if (Object.keys(changes).length === 0) {
       toast.info('No hay cambios por guardar.');
       return;
@@ -582,7 +614,7 @@ export default function PatientsPage() {
     try {
       const updated = await updatePatient(selected.id, changes);
       toast.success('Datos del paciente actualizados.');
-      const next = updated && typeof updated === 'object' ? updated : { ...selected, ...editValues };
+      const next = updated && typeof updated === 'object' ? updated : { ...selected, ...normalizedEditValues };
       setSelected(next);
       setEditValues(toEditValues(next));
       reload({ silent: true });
@@ -626,11 +658,36 @@ export default function PatientsPage() {
     setEditValues((current) => ({ ...current, [field]: nextValue }));
     setEditFieldErrors((current) => ({ ...current, [field]: '' }));
   };
-  const editInput = (field) => ({
-    value: editValues[field] ?? '',
-    onChange: (event) => updateEdit(field, event.target.value),
-    disabled: !canEdit || editSaving,
-  });
+  const editInput = (field) => {
+    const nameOptions = {
+      full_name: {},
+      guardian_full_name: {},
+      guardian_relationship: { lettersOnly: true },
+      emergency_contact_name: {},
+    }[field];
+    return {
+      value: editValues[field] ?? '',
+      ...(nameOptions
+        ? personNameInputHandlers(
+          (value) => updateEdit(field, value),
+          {
+            ...nameOptions,
+            maxLength: maxLengthFor(
+              field === 'full_name'
+                ? FIELD_LIMITS.patientFullName
+                : field === 'guardian_full_name'
+                  ? FIELD_LIMITS.patientGuardianName
+                  : field === 'guardian_relationship'
+                    ? FIELD_LIMITS.patientGuardianRelationship
+                    : FIELD_LIMITS.patientEmergencyContactName,
+              selected?.[field],
+            ),
+          },
+        )
+        : { onChange: (event) => updateEdit(field, event.target.value) }),
+      disabled: !canEdit || editSaving,
+    };
+  };
 
   return (
     <>
@@ -698,7 +755,8 @@ export default function PatientsPage() {
                 <input
                   className="input"
                   value={values.first_name}
-                  onChange={update('first_name')}
+                  onChange={personNameInput('first_name', { maxLength: FIELD_LIMITS.patientFirstName.max }).onChange}
+                  onPaste={personNameInput('first_name', { maxLength: FIELD_LIMITS.patientFirstName.max }).onPaste}
                   onBlur={blur('first_name')}
                   disabled={saving}
                   autoComplete="off"
@@ -712,7 +770,8 @@ export default function PatientsPage() {
                 <input
                   className="input"
                   value={values.last_name}
-                  onChange={update('last_name')}
+                  onChange={personNameInput('last_name', { maxLength: FIELD_LIMITS.patientLastName.max }).onChange}
+                  onPaste={personNameInput('last_name', { maxLength: FIELD_LIMITS.patientLastName.max }).onPaste}
                   onBlur={blur('last_name')}
                   disabled={saving}
                   autoComplete="off"
@@ -828,7 +887,15 @@ export default function PatientsPage() {
                 <div className="module-form-grid">
                   <label className="field">
                     <span className="field__label">Nombre del responsable <RequiredMark /></span>
-                    <input className="input" maxLength={FIELD_LIMITS.patientGuardianName.max} required {...{ value: values.guardian_full_name, onChange: update('guardian_full_name'), disabled: saving }} />
+                    <input
+                      className="input"
+                      maxLength={FIELD_LIMITS.patientGuardianName.max}
+                      required
+                      value={values.guardian_full_name}
+                      onChange={personNameInput('guardian_full_name', { maxLength: FIELD_LIMITS.patientGuardianName.max }).onChange}
+                      onPaste={personNameInput('guardian_full_name', { maxLength: FIELD_LIMITS.patientGuardianName.max }).onPaste}
+                      disabled={saving}
+                    />
                     {showError('guardian_full_name') && <p className="field__error">{showError('guardian_full_name')}</p>}
                   </label>
                   <label className="field">
@@ -843,7 +910,21 @@ export default function PatientsPage() {
                   </label>
                   <label className="field">
                     <span className="field__label">Parentesco <RequiredMark /></span>
-                    <input className="input" maxLength={FIELD_LIMITS.patientGuardianRelationship.max} required {...{ value: values.guardian_relationship, onChange: update('guardian_relationship'), disabled: saving }} />
+                    <input
+                      className="input"
+                      maxLength={FIELD_LIMITS.patientGuardianRelationship.max}
+                      required
+                      value={values.guardian_relationship}
+                      onChange={personNameInput('guardian_relationship', {
+                        lettersOnly: true,
+                        maxLength: FIELD_LIMITS.patientGuardianRelationship.max,
+                      }).onChange}
+                      onPaste={personNameInput('guardian_relationship', {
+                        lettersOnly: true,
+                        maxLength: FIELD_LIMITS.patientGuardianRelationship.max,
+                      }).onPaste}
+                      disabled={saving}
+                    />
                     {showError('guardian_relationship') && <p className="field__error">{showError('guardian_relationship')}</p>}
                   </label>
                 </div>
@@ -899,7 +980,7 @@ export default function PatientsPage() {
         <section className="panel section" aria-labelledby="patient-detail-heading">
           <div className="module-section-heading">
             <div>
-              <h2 className="panel__title" id="patient-detail-heading">{patientName(selected)}</h2>
+              <h2 className="panel__title person-name" id="patient-detail-heading">{patientName(selected)}</h2>
               <p className="module-muted">
                 Documento {patientDocument(selected)} · {selected.email || 'Sin correo'} · {selected.phone_number || 'Sin teléfono'}
                 {selected.is_minor && <span className="badge badge--warning patient-minor-badge">Menor de edad</span>}
@@ -1095,7 +1176,7 @@ export default function PatientsPage() {
                       {patients.map((patient) => (
                         <tr key={patient.id}>
                           <td data-label="Paciente">
-                            <span className="cell-strong table-cell-truncate" title={patientName(patient)}>{patientName(patient)}</span>
+                            <span className="cell-strong table-cell-truncate person-name" title={patientName(patient)}>{patientName(patient)}</span>
                             {patient.is_minor && <span className="badge badge--warning patient-minor-badge">Menor</span>}
                           </td>
                           <td data-label="Documento">

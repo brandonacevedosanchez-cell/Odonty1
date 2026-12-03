@@ -787,6 +787,21 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
   font-weight: 600;
 }
 
+.person-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.person-name.table-cell-truncate {
+  white-space: normal;
+}
+
+.patient-chip .result-item__main strong.person-name {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 .cell-tag {
   margin-left: 8px;
   padding: 1px 7px;

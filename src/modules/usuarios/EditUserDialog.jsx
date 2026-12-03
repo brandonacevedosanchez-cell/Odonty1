@@ -1,7 +1,12 @@
 import { useEffect, useState } from 'react';
 import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import { TextField } from '../../components/FormField.jsx';
-import { validateEmail, validateFullName } from '../../utils/validators.js';
+import {
+  normalizePersonNameForSubmit,
+  personNameInputHandlers,
+  validateEmail,
+  validateFullName,
+} from '../../utils/validators.js';
 import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
 import { normalizePhone, validateContactPhone } from '../../utils/validators.js';
 import { validateProfessionalRegistry } from '../../utils/ministryFields.js';
@@ -43,7 +48,7 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
     setTouched({ all: true });
     if (hasErrors) return;
     onConfirm({
-      full_name: values.full_name.trim(),
+      full_name: normalizePersonNameForSubmit(values.full_name, target.full_name),
       email: values.email.trim(),
       phone_number: values.phone_number.trim(),
       professional_registry: target.role_name === 'odontologo'
@@ -51,6 +56,11 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
         : undefined,
     });
   }
+
+  const fullNameInput = personNameInputHandlers((value) => {
+    setDismissedErrors((current) => ({ ...current, full_name: true }));
+    setValues((current) => ({ ...current, full_name: value }));
+  }, { maxLength: maxLengthFor(FIELD_LIMITS.fullName, target.full_name) });
 
   return (
     <ConfirmDialog
@@ -64,15 +74,13 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
       onConfirm={submit}
     >
       <p>
-        Actualiza los datos de <strong>{target.full_name}</strong>. El rol y el estado se gestionan por separado.
+        Actualiza los datos de <strong className="person-name">{target.full_name}</strong>. El rol y el estado se gestionan por separado.
       </p>
       <TextField
         label="Nombre completo"
         value={values.full_name}
-        onChange={(event) => {
-          setDismissedErrors((current) => ({ ...current, full_name: true }));
-          setValues((v) => ({ ...v, full_name: event.target.value }));
-        }}
+        onChange={fullNameInput.onChange}
+        onPaste={fullNameInput.onPaste}
         onBlur={() => setTouched((t) => ({ ...t, full_name: true }))}
         error={showError('full_name')}
         disabled={loading}
