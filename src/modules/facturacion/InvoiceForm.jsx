@@ -8,10 +8,12 @@ import { listAppointments } from '../../services/appointmentsService.js';
 import { listPatients } from '../../services/patientsService.js';
 import { getFieldErrors, getFormErrorMessage } from '../../utils/errors.js';
 import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
+import { normalizeMoneyInput } from '../../utils/validators.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 import {
   calculateInvoiceTotals,
   formatCop,
+  isMoneyInputLexicallyValid,
   moneyText,
   requestIfAllowed,
   todayInBogota,
@@ -271,12 +273,15 @@ export default function InvoiceForm({ onCancel, onCreated, readOnly = false }) {
                   <span className="field__label">Cantidad</span>
                   <input
                     className="input"
-                    type="number"
-                    min={FIELD_LIMITS.invoiceItemQuantity.min}
-                    max={FIELD_LIMITS.invoiceItemQuantity.max}
-                    step="1"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={FIELD_LIMITS.invoiceItemQuantity.inputMaxLength}
                     value={item.quantity}
-                    onChange={(event) => updateItem(index, 'quantity', event.target.value)}
+                    onChange={(event) => {
+                      if (/^\d*$/.test(event.target.value)) {
+                        updateItem(index, 'quantity', event.target.value);
+                      }
+                    }}
                     disabled={saving}
                   />
                   <FieldError error={itemFieldError(errors, index, 'quantity') || itemFieldError(localErrors, index, 'quantity')} />
@@ -287,8 +292,13 @@ export default function InvoiceForm({ onCancel, onCreated, readOnly = false }) {
                     className="input"
                     type="text"
                     inputMode="decimal"
+                    maxLength={FIELD_LIMITS.moneyAmount.max}
                     value={item.unit_price}
-                    onChange={(event) => updateItem(index, 'unit_price', event.target.value)}
+                    onChange={(event) => {
+                      if (isMoneyInputLexicallyValid(event.target.value)) {
+                        updateItem(index, 'unit_price', normalizeMoneyInput(event.target.value));
+                      }
+                    }}
                     disabled={saving}
                   />
                   <FieldError error={itemFieldError(errors, index, 'unit_price') || itemFieldError(localErrors, index, 'unit_price')} />
@@ -321,8 +331,13 @@ export default function InvoiceForm({ onCancel, onCreated, readOnly = false }) {
                 className="input"
                 type="text"
                 inputMode="decimal"
+                maxLength={FIELD_LIMITS.moneyAmount.max}
                 value={values.discount}
-                onChange={(event) => setValues((current) => ({ ...current, discount: event.target.value }))}
+                onChange={(event) => {
+                  if (isMoneyInputLexicallyValid(event.target.value)) {
+                    setValues((current) => ({ ...current, discount: normalizeMoneyInput(event.target.value) }));
+                  }
+                }}
                 disabled={saving}
               />
               <FieldError error={errors.discount || localErrors.discount} />

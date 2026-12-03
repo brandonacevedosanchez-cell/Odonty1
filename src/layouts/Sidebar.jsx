@@ -27,7 +27,10 @@ export default function Sidebar({ open, onClose, onSignOut }) {
 
   const sections = NAV_SECTIONS.map((section) => ({
     ...section,
-    items: section.items.filter((item) => (!item.permission || can(item.permission)) && (!item.role || user?.role_name === item.role)),
+    items: section.items.filter((item) => (
+      (item.permissions ? item.permissions.some((permission) => clinicalPermissions.includes(permission)) : !item.permission || can(item.permission))
+      && (!item.role || user?.role_name === item.role)
+    )),
   })).filter((section) => section.items.length > 0);
 
   return (

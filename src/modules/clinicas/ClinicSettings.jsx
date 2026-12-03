@@ -10,6 +10,7 @@ import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { isUnavailableError } from '../../utils/apiAvailability.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import { maxLengthFor } from '../../constants/fieldLimits.js';
+import { normalizePhone } from '../../utils/validators.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 import {
   CLINIC_PROFILE_FIELDS,
@@ -156,7 +157,11 @@ export default function ClinicSettings() {
                     autoComplete={field.autoComplete}
                     onChange={(event) => {
                       const raw = event.target.value;
-                      const value = field.inputMode === 'numeric' ? raw.replace(/\D/g, '') : raw;
+                      const value = field.name === 'phone'
+                        ? normalizePhone(raw)
+                        : field.inputMode === 'numeric'
+                          ? raw.replace(/\D/g, '')
+                          : raw;
                       setValues((current) => ({ ...current, [field.name]: value }));
                       setError('');
                     }}

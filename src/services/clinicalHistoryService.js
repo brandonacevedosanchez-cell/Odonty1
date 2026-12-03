@@ -47,6 +47,28 @@ export const listClinicalHistory = ({ patientId, limit = 50, offset = 0 }) =>
     offset: clampApiListOffset(offset),
   })}`);
 
+/**
+ * GET /clinical-history/access-log (permiso clinical_history.audit).
+ * La ruta usa el mismo segmento con guion que los demás recursos de historia.
+ */
+export const listClinicalHistoryAccessLog = ({
+  patientId,
+  userId,
+  fromDate,
+  toDate,
+  limit = 50,
+  offset = 0,
+  signal,
+} = {}) =>
+  requestPaginated(`/clinical-history/access-log${buildQuery({
+    patient_id: patientId,
+    user_id: userId,
+    from_date: fromDate,
+    to_date: toDate,
+    limit: clampApiListLimit(limit),
+    offset: clampApiListOffset(offset),
+  })}`, { signal });
+
 /** GET /clinical-history/{entry_id} (permiso clinical_history.view). */
 export const getClinicalEntry = (entryId) =>
   request(`/clinical-history/${encodeURIComponent(entryId)}`);
@@ -68,6 +90,7 @@ export const createClinicalEntry = (payload) =>
     body: clean({
       appointment_id: payload.appointment_id,
       diagnosis_code: payload.diagnosis_code,
+      next_control_date: payload.next_control_date,
       antecedentes: payload.antecedentes,
       motivo_consulta: payload.motivo_consulta,
       examen: payload.examen,

@@ -61,24 +61,18 @@ export function validateClinicRegistration(values, files) {
     email: validateEmail(values.email),
     document_number: !documentNumber
       ? 'El número de documento es obligatorio.'
-      : !/^\d+$/.test(documentNumber)
-        ? 'El documento solo puede contener números.'
-        : documentNumber.length < clinicAdminDocumentNumber.min
-          || documentNumber.length > clinicAdminDocumentNumber.validationMax
-          ? `El documento debe tener entre ${clinicAdminDocumentNumber.min} y ${clinicAdminDocumentNumber.validationMax} dígitos.`
-          : documentNumber.length > clinicAdminDocumentNumber.max
-            ? `El documento debe tener máximo ${clinicAdminDocumentNumber.max} caracteres.`
-            : '',
+      : documentNumber.length < clinicAdminDocumentNumber.min
+        || documentNumber.length > clinicAdminDocumentNumber.max
+        ? `El documento debe tener entre ${clinicAdminDocumentNumber.min} y ${clinicAdminDocumentNumber.max} dígitos.`
+        : !/^\d+$/.test(documentNumber)
+          ? 'El documento solo puede contener números.'
+          : '',
     full_name: validateFullName(values.full_name),
     phone_number: !phoneNumber
       ? 'El teléfono es obligatorio.'
-      : !/^\d+$/.test(phoneNumber)
-        ? 'El teléfono solo puede contener números.'
-        : phoneNumber.length !== clinicAdminPhoneNumber.validationExact
-          ? `El teléfono debe tener exactamente ${clinicAdminPhoneNumber.validationExact} dígitos.`
-          : phoneNumber.length > clinicAdminPhoneNumber.max
-            ? `El teléfono debe tener máximo ${clinicAdminPhoneNumber.max} caracteres.`
-            : '',
+      : !new RegExp(`^\\d{${clinicAdminPhoneNumber.validationExact}}$`).test(phoneNumber)
+        ? `El teléfono debe tener exactamente ${clinicAdminPhoneNumber.validationExact} dígitos.`
+        : '',
     password: validatePassword(values.password),
     cedula_file: validateClinicFile(files.cedula_file, 'la cédula'),
     rut_file: validateClinicFile(files.rut_file, 'el RUT'),

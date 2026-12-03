@@ -3,9 +3,11 @@ import { Alert, Spinner } from '../../components/Feedback.jsx';
 import { FieldError } from '../../components/FormField.jsx';
 import { createExpense, payExpense, voidExpense } from '../../services/billingService.js';
 import { getFieldErrors, getFormErrorMessage } from '../../utils/errors.js';
+import { normalizeMoneyInput } from '../../utils/validators.js';
 import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import {
   EXPENSE_CATEGORIES,
+  isMoneyInputLexicallyValid,
   PAYMENT_METHODS,
   formatCop,
   moneyText,
@@ -133,8 +135,12 @@ export default function ExpenseModal({ mode, expense, onClose, onSaved, readOnly
               </label>
               <label className="field">
                 <span className="field__label">Monto (COP) *</span>
-                <input className="input" type="text" inputMode="decimal" value={values.amount}
-                  onChange={(event) => setValues((current) => ({ ...current, amount: event.target.value }))} disabled={saving} />
+                <input className="input" type="text" inputMode="decimal" maxLength={FIELD_LIMITS.moneyAmount.max} value={values.amount}
+                  onChange={(event) => {
+                    if (isMoneyInputLexicallyValid(event.target.value)) {
+                      setValues((current) => ({ ...current, amount: normalizeMoneyInput(event.target.value) }));
+                    }
+                  }} disabled={saving} />
                 <FieldError error={errors.amount} />
               </label>
               <label className="field">

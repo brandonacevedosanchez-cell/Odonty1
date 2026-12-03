@@ -3,8 +3,13 @@ import assert from 'node:assert/strict';
 import {
   calculateAge,
   isMinor,
+  normalizeAlphanumericDocument,
+  normalizeDigits,
+  normalizeMoneyInput,
+  normalizePatientDocument,
   normalizePhone,
   validateBirthDate,
+  validateContactPhone,
   validateDocument,
   validateEmail,
   validateFullName,
@@ -13,6 +18,7 @@ import {
   validatePatientDocument,
   validatePhone,
   validateOtp,
+  validateNameParts,
 } from '../src/utils/validators.js';
 import { FIELD_LIMITS } from '../src/constants/fieldLimits.js';
 
@@ -21,12 +27,25 @@ test('nombre: 3 a 150 caracteres', () => {
   assert.equal(validateFullName('Ana'), '');
   assert.ok(validateFullName('x'.repeat(151)));
   assert.equal(validateFullName('x'.repeat(150)), '');
+  const savedName = 'N'.repeat(151);
+  assert.equal(validateFullName(savedName, savedName), '');
+  assert.ok(validateFullName(`${savedName.slice(0, -1)}A`, savedName));
 });
 
 test('correo', () => {
   assert.ok(validateEmail('no-es-correo'));
   assert.equal(validateEmail('a@b.co'), '');
-  assert.ok(validateEmail(`a@${'b'.repeat(252)}.co`));
+  assert.ok(validateEmail(`a@${'b'.repeat(250)}.co`));
+  assert.equal(validateEmail(`a@${'b'.repeat(249)}.co`), '');
+});
+
+test('nombres separados aceptan 74 caracteres cada uno y validan el total', () => {
+  assert.equal(validateNameParts('N'.repeat(74), 'A'.repeat(74)), '');
+  assert.ok(validateNameParts('N'.repeat(75), 'A'.repeat(74)));
+  assert.ok(validateNameParts('N'.repeat(74), 'A'.repeat(76)));
+  const savedFirstName = 'N'.repeat(75);
+  assert.equal(validateNameParts(savedFirstName, 'Apellido', savedFirstName, 'Apellido'), '');
+  assert.ok(validateNameParts('M'.repeat(75), 'Apellido', savedFirstName, 'Apellido'));
 });
 
 test('el correo del paciente usa un tope UI y permite conservar valores antiguos más largos', () => {
@@ -34,13 +53,23 @@ test('el correo del paciente usa un tope UI y permite conservar valores antiguos
   assert.ok(validateEmail(savedEmail, FIELD_LIMITS.patientEmail));
   assert.equal(validateEmail(savedEmail, FIELD_LIMITS.patientEmail, savedEmail), '');
   assert.ok(validateEmail(`${savedEmail}x`, FIELD_LIMITS.patientEmail, savedEmail));
+  assert.ok(validateEmail(`z@${'b'.repeat(255)}.co`, FIELD_LIMITS.patientEmail, savedEmail));
 });
 
 test('documento de usuario: requerido y hasta 20 caracteres', () => {
   assert.ok(validateDocument(''));
-  assert.equal(validateDocument('A-123'), '');
+  assert.equal(validateDocument('A123'), '');
+  assert.ok(validateDocument('A-123'));
   assert.equal(validateDocument('x'.repeat(20)), '');
   assert.ok(validateDocument('x'.repeat(21)));
+  assert.equal(normalizeAlphanumericDocument('AB-12.345 6'), 'AB123456');
+  const savedDocument = 'A'.repeat(22);
+  assert.equal(validateDocument(savedDocument, savedDocument), '');
+  assert.ok(validateDocument(`${savedDocument}A`, savedDocument));
+  assert.equal(
+    normalizeAlphanumericDocument(`${savedDocument}!`, FIELD_LIMITS.userDocumentNumber, savedDocument),
+    savedDocument,
+  );
 });
 
 test('documento de paciente: PatientRegisterIn exige 6 a 10 dígitos', () => {
@@ -49,6 +78,10 @@ test('documento de paciente: PatientRegisterIn exige 6 a 10 dígitos', () => {
   assert.ok(validatePatientDocument('12a456'));
   assert.equal(validatePatientDocument('123456'), '');
   assert.equal(validatePatientDocument('1234567890'), '');
+  assert.equal(normalizePatientDocument('12.345 678-90'), '1234567890');
+  const savedDocument = '12345678901';
+  assert.equal(validatePatientDocument(savedDocument, savedDocument), '');
+  assert.ok(validatePatientDocument('12345678902', savedDocument));
 });
 
 test('teléfono: 10 dígitos con o sin +57', () => {
@@ -58,6 +91,18 @@ test('teléfono: 10 dígitos con o sin +57', () => {
   assert.ok(validatePhone('300123456'));
   assert.ok(validatePhone('+13001234567'));
   assert.equal(normalizePhone('+573001234567'), '3001234567');
+  assert.equal(normalizePhone('+57 (300) 123-4567'), '3001234567');
+  assert.equal(normalizePhone('300-123-4567 extra'), '3001234567');
+  assert.equal(validateContactPhone(''), '');
+  assert.equal(validateContactPhone('+57 300 123 4567'), '');
+  assert.equal(validateContactPhone('300123456789'), 'El teléfono debe tener 10 dígitos (con o sin +57).');
+  assert.ok(validateContactPhone('300123456'));
+  const savedPhone = '300123456789';
+  assert.equal(validateContactPhone(savedPhone, savedPhone), '');
+  assert.ok(validateContactPhone('300123456788', savedPhone));
+  assert.equal(normalizeDigits('12e+3x', 10), '123');
+  assert.equal(normalizeMoneyInput('123456789012.345'), '123456789012.34');
+  assert.equal(normalizeMoneyInput('-12e+3'), '123');
 });
 
 test('contraseña: longitud, minúscula, mayúscula, número y símbolo', () => {
@@ -99,4 +144,5 @@ test('texto opcional respeta el máximo del contrato', () => {
   const savedValue = 'x'.repeat(1001);
   assert.equal(validateOptionalText(savedValue, { max: 1000 }, 'Las alergias', savedValue), '');
   assert.ok(validateOptionalText(`${savedValue}x`, { max: 1000 }, 'Las alergias', savedValue));
+  assert.ok(validateOptionalText(`y${savedValue.slice(1)}`, { max: 1000 }, 'Las alergias', savedValue));
 });

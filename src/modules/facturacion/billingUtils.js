@@ -20,7 +20,10 @@ export const EXPENSE_CATEGORIES = Object.freeze([
   'otros',
 ]);
 
-const copNumberFormatter = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 0 });
+const copNumberFormatter = new Intl.NumberFormat('es-CO', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 export function formatCop(value) {
   if (value === null || value === undefined || value === '') return '—';
@@ -56,6 +59,17 @@ export function moneyText(value) {
   const match = text.match(/^(\d+)(?:\.(\d{0,2}))?$/);
   if (!match) return null;
   return `${match[1]}.${(match[2] ?? '').padEnd(2, '0')}`;
+}
+
+export function isMoneyInputLexicallyValid(value) {
+  return /^\d*(?:\.\d{0,2})?$/.test(String(value ?? '').replace(',', '.'));
+}
+
+function exceedsMoneyInputLimit(value) {
+  const text = String(value ?? '').trim().replace(',', '.');
+  const integer = text.split('.', 1)[0];
+  return text.length > FIELD_LIMITS.moneyAmount.max
+    || integer.length > FIELD_LIMITS.moneyAmount.maxIntegerDigits;
 }
 
 function centsText(value) {
@@ -118,19 +132,21 @@ export function validateInvoiceDraft(values, today = todayInBogota()) {
       errors[`${prefix}.description`] = `Máximo ${FIELD_LIMITS.invoiceItemDescription.max} caracteres.`;
     }
 
-    const quantity = Number(item?.quantity);
-    if (!Number.isInteger(quantity)
+    const quantityText = String(item?.quantity ?? '');
+    const quantity = Number(quantityText);
+    if (!/^\d+$/.test(quantityText)
+      || !Number.isInteger(quantity)
       || quantity < FIELD_LIMITS.invoiceItemQuantity.min
       || quantity > FIELD_LIMITS.invoiceItemQuantity.max) {
       errors[`${prefix}.quantity`] = 'La cantidad debe ser un entero entre 1 y 1000.';
     }
-    if (moneyToCents(item?.unit_price) === null) {
+    if (moneyToCents(item?.unit_price) === null || exceedsMoneyInputLimit(item?.unit_price)) {
       errors[`${prefix}.unit_price`] = 'Ingresa un precio igual o mayor que $ 0, con máximo 2 decimales.';
     }
   });
 
   const totals = calculateInvoiceTotals(items, values?.discount ?? '0.00');
-  if (moneyToCents(values?.discount ?? '0.00') === null) {
+  if (moneyToCents(values?.discount ?? '0.00') === null || exceedsMoneyInputLimit(values?.discount ?? '0.00')) {
     errors.discount = 'Ingresa un descuento válido con máximo 2 decimales.';
   } else if (totals.subtotal !== null && totals.total === null) {
     errors.discount = 'El descuento no puede superar el subtotal.';
@@ -155,7 +171,9 @@ export function validateInvoicePayment(values, balance, today = todayInBogota())
   const errors = {};
   const amount = moneyToCents(values?.amount);
   const available = moneyToCents(balance);
-  if (amount === null || amount <= 0n) errors.amount = 'El pago debe ser mayor que $ 0 y tener máximo 2 decimales.';
+  if (amount === null || amount <= 0n || exceedsMoneyInputLimit(values?.amount)) {
+    errors.amount = `El pago debe ser mayor que $ 0, tener máximo 2 decimales y no superar ${FIELD_LIMITS.moneyAmount.maxIntegerDigits} dígitos enteros.`;
+  }
   else if (available === null || amount > available) errors.amount = 'El pago no puede superar el saldo pendiente.';
   if (!PAYMENT_METHODS.includes(values?.method)) errors.method = 'Selecciona un método de pago.';
   if (values?.paid_on && values.paid_on > today) errors.paid_on = 'La fecha de pago no puede ser futura.';
@@ -180,7 +198,9 @@ export function validateExpenseDraft(values, today = todayInBogota()) {
     errors.description = `Máximo ${FIELD_LIMITS.expenseDescription.max} caracteres.`;
   }
   const amount = moneyToCents(values?.amount);
-  if (amount === null || amount <= 0n) errors.amount = 'El monto debe ser mayor que $ 0 y tener máximo 2 decimales.';
+  if (amount === null || amount <= 0n || exceedsMoneyInputLimit(values?.amount)) {
+    errors.amount = `El monto debe ser mayor que $ 0, tener máximo 2 decimales y no superar ${FIELD_LIMITS.moneyAmount.maxIntegerDigits} dígitos enteros.`;
+  }
   if (String(values?.supplier ?? '').length > FIELD_LIMITS.expenseSupplier.max) {
     errors.supplier = `Máximo ${FIELD_LIMITS.expenseSupplier.max} caracteres.`;
   }

@@ -18,9 +18,11 @@ import {
   hasErrors,
   validateEmail,
   validateDocument,
+  validatePhone,
   validateFullName,
-  validateRequired,
   validateRole,
+  normalizeAlphanumericDocument,
+  normalizePhone,
 } from '../../utils/validators.js';
 
 const EMPTY = {
@@ -56,7 +58,7 @@ export default function CreateUserPage() {
     full_name: validateFullName(values.full_name),
     email: validateEmail(values.email),
     document_number: validateDocument(values.document_number),
-    phone_number: validateRequired(values.phone_number, 'El teléfono'),
+    phone_number: validatePhone(values.phone_number),
     role: validateRole(values.role, assignableRoles),
     professional_registry: values.role === 'odontologo'
       ? validateProfessionalRegistry(values.professional_registry)
@@ -81,7 +83,12 @@ export default function CreateUserPage() {
   }
 
   const update = (field) => (event) => {
-    const value = event.target.value;
+    const rawValue = event.target.value;
+    const value = field === 'document_number'
+      ? normalizeAlphanumericDocument(rawValue, FIELD_LIMITS.userDocumentNumber)
+      : field === 'phone_number'
+        ? normalizePhone(rawValue)
+        : rawValue;
     setValues((current) => ({
       ...current,
       [field]: value,
@@ -177,7 +184,6 @@ export default function CreateUserPage() {
               onBlur={blur('document_number')}
               error={showError('document_number')}
               autoComplete="off"
-              inputMode="numeric"
               maxLength={FIELD_LIMITS.userDocumentNumber.max}
               disabled={submitting}
             />
@@ -187,7 +193,8 @@ export default function CreateUserPage() {
               onChange={update('phone_number')}
               onBlur={blur('phone_number')}
               error={showError('phone_number')}
-              autoComplete="off"
+              autoComplete="tel"
+              inputMode="numeric"
               maxLength={FIELD_LIMITS.phoneNumber.max}
               disabled={submitting}
             />

@@ -9,10 +9,12 @@ import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { addPayment, getInvoice, getInvoicePdf, voidInvoice } from '../../services/billingService.js';
 import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
 import { getFieldErrors, getFormErrorMessage } from '../../utils/errors.js';
+import { normalizeMoneyInput } from '../../utils/validators.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 import {
   formatCop,
   formatDateKey,
+  isMoneyInputLexicallyValid,
   invoiceActionAvailability,
   moneyText,
   requestIfAllowed,
@@ -320,8 +322,12 @@ export default function InvoiceDetailPanel({ invoiceId, onUpdated }) {
             <div className="module-form-grid">
               <label className="field">
                 <span className="field__label">Monto (COP)</span>
-                <input className="input" type="text" inputMode="decimal" value={paymentValues.amount}
-                  onChange={(event) => setPaymentValues((current) => ({ ...current, amount: event.target.value }))} disabled={savingPayment} />
+                <input className="input" type="text" inputMode="decimal" maxLength={FIELD_LIMITS.moneyAmount.max} value={paymentValues.amount}
+                  onChange={(event) => {
+                    if (isMoneyInputLexicallyValid(event.target.value)) {
+                      setPaymentValues((current) => ({ ...current, amount: normalizeMoneyInput(event.target.value) }));
+                    }
+                  }} disabled={savingPayment} />
                 <FieldError error={paymentErrors.amount} />
               </label>
               <label className="field">

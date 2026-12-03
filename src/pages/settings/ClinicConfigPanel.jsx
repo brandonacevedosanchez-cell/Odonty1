@@ -119,11 +119,17 @@ export default function ClinicConfigPanel({ kind, title, description, fields }) 
                 <span className="field__label">{field.label}</span>
                 <input
                   className="input"
-                  type={field.type ?? 'text'}
-                  min={field.min}
-                  max={field.max}
+                  type={field.type === 'number' ? 'text' : field.type ?? 'text'}
+                  min={field.type === 'number' ? undefined : field.min}
+                  max={field.type === 'number' ? undefined : field.max}
+                  step={field.type === 'number' ? undefined : field.step}
+                  maxLength={field.maxLength}
+                  inputMode={field.type === 'number' ? 'numeric' : undefined}
                   value={values[field.name] ?? ''}
-                  onChange={(event) => update(field.name, event.target.value)}
+                  onChange={(event) => {
+                    const raw = event.target.value;
+                    if (field.type !== 'number' || /^\d*$/.test(raw)) update(field.name, raw);
+                  }}
                   disabled={!canEdit || subscriptionReadOnly || saving}
                   aria-invalid={errors[field.name] ? 'true' : undefined}
                 />

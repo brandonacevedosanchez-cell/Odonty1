@@ -11,8 +11,7 @@
 // `isOverLimit(valor, limit, valorOriginal)` al validar.
 //
 // Nota: `max` es el tope del input. Algunos campos tienen además un rango de
-// validación distinto (p. ej. el documento del administrador de clínica acepta
-// hasta 20 caracteres escritos, pero se valida con 6–10 dígitos).
+// valores de negocio, que se valida de forma separada.
 
 export const FIELD_LIMIT_SOURCES = Object.freeze({
   BACKEND: 'backend',
@@ -25,9 +24,9 @@ const limit = (max, source, extra = {}) => Object.freeze({ max, source, ...extra
 export const FIELD_LIMITS = Object.freeze({
   // ---------- Autenticación y cuenta ----------
   fullName: limit(150, 'backend', { min: 3 }),
-  email: limit(255, 'backend'),
+  email: limit(254, 'ui'),
   userDocumentNumber: limit(20, 'backend'),
-  phoneNumber: limit(20, 'backend'),
+  phoneNumber: limit(10, 'ui', { min: 10 }),
   password: limit(128, 'backend', { min: 8 }),
   otpCode: limit(6, 'backend', { min: 6 }),
   backupCode: limit(11, 'backend', { min: 10 }),
@@ -36,11 +35,11 @@ export const FIELD_LIMITS = Object.freeze({
   clinicName: limit(150, 'ui', { min: 3 }),
   clinicNit: limit(15, 'ui'),
   clinicNitDv: limit(1, 'contrato', { min: 1 }),
-  clinicAdminDocumentNumber: limit(20, 'backend', { min: 6, validationMax: 10 }),
-  clinicAdminPhoneNumber: limit(20, 'backend', { min: 10, validationExact: 10 }),
+  clinicAdminDocumentNumber: limit(10, 'backend', { min: 6 }),
+  clinicAdminPhoneNumber: limit(10, 'contrato', { min: 10, validationExact: 10 }),
   professionalRegistry: limit(20, 'contrato', { min: 4 }),
-  clinicPhone: limit(30, 'ui'),
-  clinicEmail: limit(255, 'ui'),
+  clinicPhone: limit(10, 'ui', { min: 10 }),
+  clinicEmail: limit(254, 'ui'),
   clinicAddress: limit(200, 'ui'),
   clinicCity: limit(100, 'ui'),
   clinicRepsCode: limit(12, 'contrato', { min: 10 }),
@@ -51,8 +50,8 @@ export const FIELD_LIMITS = Object.freeze({
   patientLastName: limit(74, 'contrato'),
   patientFullName: limit(150, 'backend', { min: 3 }),
   patientDocumentNumber: limit(10, 'contrato', { min: 6 }),
-  patientEmail: limit(255, 'ui'),
-  patientPhone: limit(20, 'ui'),
+  patientEmail: limit(254, 'ui'),
+  patientPhone: limit(10, 'ui', { min: 10 }),
   patientAddress: limit(255, 'ui'),
   patientEpsCode: limit(10, 'contrato', { min: 3 }),
   patientMunicipalityCode: limit(5, 'contrato', { min: 5 }),
@@ -61,10 +60,10 @@ export const FIELD_LIMITS = Object.freeze({
   patientNotes: limit(1000, 'contrato'),
   patientGuardianName: limit(150, 'ui'),
   patientGuardianDocumentNumber: limit(20, 'ui'),
-  patientGuardianPhone: limit(20, 'ui'),
+  patientGuardianPhone: limit(10, 'ui', { min: 10 }),
   patientGuardianRelationship: limit(50, 'ui'),
   patientEmergencyContactName: limit(150, 'ui'),
-  patientEmergencyContactPhone: limit(20, 'ui'),
+  patientEmergencyContactPhone: limit(10, 'ui', { min: 10 }),
 
   // ---------- Citas e historia clínica ----------
   appointmentReason: limit(500, 'ui', { min: 3 }),
@@ -85,12 +84,17 @@ export const FIELD_LIMITS = Object.freeze({
 
   // ---------- Facturación, autorizaciones y política de datos ----------
   invoicePrefix: limit(10, 'contrato'),
+  invoiceSequence: limit(12, 'ui', { min: 1 }),
   invoiceFooter: limit(1000, 'contrato'),
   invoiceSearch: limit(50, 'contrato'),
   invoiceItems: limit(50, 'contrato', { min: 1 }),
   invoiceItemDescription: limit(300, 'contrato', { min: 3 }),
-  invoiceItemQuantity: limit(1000, 'contrato', { min: 1 }),
+  invoiceItemQuantity: limit(1000, 'contrato', { min: 1, inputMaxLength: 4 }),
   invoiceUnitPrice: limit(null, 'contrato', { min: 0 }),
+  moneyAmount: limit(15, 'ui', { maxIntegerDigits: 12, decimalPlaces: 2 }),
+  numericId: limit(10, 'ui', { min: 1 }),
+  numericSetting: limit(3, 'ui'),
+  auditFilter: limit(100, 'ui'),
   invoiceNotes: limit(1000, 'contrato'),
   invoiceVoidReason: limit(500, 'contrato', { min: 5 }),
   paymentReference: limit(100, 'contrato'),
@@ -108,6 +112,7 @@ export const FIELD_LIMITS = Object.freeze({
   revokeReason: limit(500, 'contrato', { min: 5 }),
   policyVersion: limit(20, 'contrato', { min: 1 }),
   policyText: limit(20000, 'contrato', { min: 100 }),
+  controlReason: limit(255, 'ui'),
 
   // ---------- Buscadores ----------
   searchQuery: limit(100, 'ui'),
@@ -128,9 +133,13 @@ export function maxLengthFor(fieldLimit, initialValue = '') {
 }
 
 /**
- * `true` cuando el valor supera el tope permitido. Un valor guardado más largo
- * que el tope puede seguir guardándose tal cual, pero no puede crecer más.
+ * `true` cuando un valor nuevo supera el tope. Un valor histórico que ya lo
+ * superaba solo puede conservarse sin cambios.
  */
 export function isOverLimit(value, fieldLimit, initialValue = '') {
-  return String(value ?? '').length > maxLengthFor(fieldLimit, initialValue);
+  const current = String(value ?? '');
+  const original = String(initialValue ?? '');
+  const max = Number(fieldLimit?.max ?? 0);
+  if (current === original && current.length > max) return false;
+  return current.length > max;
 }

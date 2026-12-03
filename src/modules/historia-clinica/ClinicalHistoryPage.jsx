@@ -32,6 +32,7 @@ const LIMIT = 10;
 const EMPTY = {
   appointment_id: '',
   diagnosis_code: '',
+  next_control_date: '',
   motivo_consulta: '',
   antecedentes: '',
   examen: '',
@@ -46,6 +47,10 @@ const FIELDS = [
   ['diagnostico', 'Diagnóstico'],
   ['tratamiento', 'Tratamiento'],
 ];
+
+function todayInBogota() {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Bogota' });
+}
 
 const REQUIRED_FIELDS = [
   ['motivo_consulta', 'El motivo de consulta'],
@@ -191,12 +196,17 @@ export default function ClinicalHistoryPage() {
       setFieldErrors({ diagnosis_code: 'Selecciona un diagnóstico CIE-10 válido del catálogo.' });
       return;
     }
+    if (values.next_control_date && values.next_control_date <= todayInBogota()) {
+      setFieldErrors({ next_control_date: 'La fecha del próximo control debe ser posterior a hoy.' });
+      return;
+    }
     setSaving(true);
     try {
       // ClinicalEntryCreateIn no acepta patient_id: el backend lo deduce de la cita.
       await createClinicalEntry({
         appointment_id: Number(values.appointment_id),
         diagnosis_code: normalizeCie10Code(values.diagnosis_code),
+        next_control_date: values.next_control_date || undefined,
         motivo_consulta: values.motivo_consulta.trim(),
         antecedentes: values.antecedentes.trim() || undefined,
         examen: values.examen.trim(),
@@ -438,6 +448,21 @@ export default function ClinicalHistoryPage() {
                     <FieldError error={fieldErrors[field]} />
                   </label>
                 ))}
+                <label className="field module-form-grid__wide">
+                  <span className="field__label">Próximo control (opcional)</span>
+                  <input
+                    className="input"
+                    type="date"
+                    min={todayInBogota()}
+                    value={values.next_control_date}
+                    onChange={(event) => {
+                      setValues((current) => ({ ...current, next_control_date: event.target.value }));
+                      setFieldErrors((current) => ({ ...current, next_control_date: '' }));
+                    }}
+                    disabled={saving}
+                  />
+                  <FieldError error={fieldErrors.next_control_date} />
+                </label>
               </div>
               <div className="form__actions">
                 <button type="button" className="btn btn--secondary" onClick={() => setFormOpen(false)} disabled={saving}>Cancelar</button>

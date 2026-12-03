@@ -41,7 +41,7 @@ export default function RolesPage() {
       <PageHeader title="Roles y permisos" description="Qué puede hacer cada rol dentro de Odonty." />
 
       <Alert type="info">
-        Los permisos administrativos provienen del contrato. Los accesos a módulos clínicos son la matriz frontend aprobada; aún requieren definición y validación equivalentes en el backend.
+        Referencia general; los permisos reales de cada usuario se editan en Usuarios.
       </Alert>
 
       <section className="panel section">

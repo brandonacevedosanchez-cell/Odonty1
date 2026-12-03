@@ -49,7 +49,7 @@ test('los topes UI de clínica permiten conservar los valores cargados aunque ex
     city: 'x'.repeat(110),
   };
   assert.deepEqual(validateClinicProfile(original, original), {});
-  assert.match(validateClinicProfile({ ...original, address: `${original.address}x` }, original).address, /210/);
+  assert.match(validateClinicProfile({ ...original, address: `${original.address}x` }, original).address, /200/);
 });
 
 test('valida agenda y recordatorios según los rangos del contrato', () => {

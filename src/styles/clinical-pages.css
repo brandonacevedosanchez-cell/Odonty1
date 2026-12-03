@@ -1949,9 +1949,9 @@
 /* ---------- Alertas médicas de pacientes ---------- */
 .alert--patient {
   align-items: flex-start;
-  color: var(--warning);
-  background: var(--warning-bg);
-  border-color: #fde68a;
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: #fecaca;
 }
 
 .alert--patient .alert__body {

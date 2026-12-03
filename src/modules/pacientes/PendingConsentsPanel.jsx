@@ -70,9 +70,15 @@ export default function PendingConsentsPanel({
               <tbody>
                 {patients.map((patient) => (
                   <tr key={patient.patient_id}>
-                    <td data-label="Paciente" className="cell-wrap">{patient.patient_name || '—'}</td>
-                    <td data-label="Documento">{patient.document || '—'}</td>
-                    <td data-label="Teléfono">{patient.phone_number || '—'}</td>
+                    <td data-label="Paciente" title={patient.patient_name || '—'}>
+                      <span className="table-cell-truncate">{patient.patient_name || '—'}</span>
+                    </td>
+                    <td data-label="Documento" title={patient.document || '—'}>
+                      <span className="table-cell-truncate">{patient.document || '—'}</span>
+                    </td>
+                    <td data-label="Teléfono" title={patient.phone_number || '—'}>
+                      <span className="table-cell-truncate">{patient.phone_number || '—'}</span>
+                    </td>
                     <td data-label="Motivo">{mapPendingConsentReason(patient.reason)}</td>
                     <td data-label="Acción">
                       <button

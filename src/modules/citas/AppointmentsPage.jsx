@@ -394,7 +394,9 @@ export default function AppointmentsPage() {
                 <span className="field__label">Origen</span>
                 <select className="input" value={values.origin} onChange={updateForm('origin')} disabled={saving}>
                   {APPOINTMENT_ORIGINS.map((origin) => (
-                    <option key={origin.value} value={origin.value}>{origin.label}</option>
+                    <option key={origin} value={origin}>
+                      {origin === 'whatsapp' ? 'WhatsApp' : `${origin.charAt(0).toUpperCase()}${origin.slice(1)}`}
+                    </option>
                   ))}
                 </select>
                 <FieldError error={formFieldErrors.origin} />
@@ -402,7 +404,7 @@ export default function AppointmentsPage() {
               <label className="field module-form-grid__wide">
                 <span className="field__label">Motivo de consulta</span>
                 <textarea className="input module-textarea" value={values.reason} onChange={updateForm('reason')} disabled={saving} minLength={FIELD_LIMITS.appointmentReason.min} maxLength={FIELD_LIMITS.appointmentReason.max} required />
-                <span className="field__hint">Entre {FIELD_LIMITS.appointmentReason.min} y {FIELD_LIMITS.appointmentReason.max} caracteres.</span>
+                <span className="field__hint">{values.reason.length}/{FIELD_LIMITS.appointmentReason.max} caracteres (mínimo {FIELD_LIMITS.appointmentReason.min}).</span>
                 <FieldError error={formFieldErrors.reason} />
               </label>
             </div>
@@ -632,7 +634,7 @@ export default function AppointmentsPage() {
         <label className="field">
           <span className="field__label">Motivo</span>
           <textarea className="input module-textarea" value={dialogValues.reason} onChange={updateDialog('reason')} disabled={dialogSaving} minLength={FIELD_LIMITS.cancellationReason.min} maxLength={FIELD_LIMITS.cancellationReason.max} />
-          <span className="field__hint">Entre {FIELD_LIMITS.cancellationReason.min} y {FIELD_LIMITS.cancellationReason.max} caracteres.</span>
+          <span className="field__hint">{dialogValues.reason.length}/{FIELD_LIMITS.cancellationReason.max} caracteres (mínimo {FIELD_LIMITS.cancellationReason.min}).</span>
           <FieldError error={dialogFieldErrors.cancellation_reason} />
         </label>
       </ConfirmDialog>

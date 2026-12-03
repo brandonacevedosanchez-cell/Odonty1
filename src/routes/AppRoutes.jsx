@@ -3,6 +3,7 @@ import AppLayout from '../layouts/AppLayout.jsx';
 import AppointmentsPage from '../modules/citas/AppointmentsPage.jsx';
 import BillingPage from '../modules/facturacion/BillingPage.jsx';
 import ClinicalHistoryPage from '../modules/historia-clinica/ClinicalHistoryPage.jsx';
+import ControlsPage from '../modules/controles/ControlsPage.jsx';
 import NotificationsPage from '../modules/notificaciones/NotificationsPage.jsx';
 import OdontogramPage from '../modules/odontograma/OdontogramPage.jsx';
 import PatientsPage from '../modules/pacientes/PatientsPage.jsx';
@@ -26,6 +27,7 @@ import { CLINICAL_MODULES } from './navigation.js';
 const CLINICAL_PAGES = {
   pacientes: PatientsPage,
   citas: AppointmentsPage,
+  controles: ControlsPage,
   historia: ClinicalHistoryPage,
   odontograma: OdontogramPage,
   facturacion: BillingPage,
@@ -56,7 +58,7 @@ export default function AppRoutes() {
           <Route element={<RequirePermission permission={PERMISSIONS.USERS_CREATE} />}>
             <Route path="usuarios/nuevo" element={<CreateUserPage />} />
           </Route>
-          <Route element={<RequirePermission permission={PERMISSIONS.AUDIT_VIEW} />}>
+          <Route element={<RequireAnyPermission permissions={[PERMISSIONS.AUDIT_VIEW, PERMISSIONS.CLINICAL_HISTORY_AUDIT]} />}>
             <Route path="auditoria" element={<AuditPage />} />
           </Route>
           <Route element={<RequirePermission permission={PERMISSIONS.CLINICS_REVIEW} strict />}>

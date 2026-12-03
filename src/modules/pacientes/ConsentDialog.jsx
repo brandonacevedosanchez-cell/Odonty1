@@ -2,6 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { Alert, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import { FieldError } from '../../components/FormField.jsx';
 import { FIELD_LIMITS } from '../../constants/fieldLimits.js';
+import { normalizeAlphanumericDocument } from '../../utils/validators.js';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
 import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
@@ -292,7 +293,7 @@ export default function ConsentDialog({
                       className="input"
                       value={values.signer_document}
                       maxLength={FIELD_LIMITS.signerDocument.max}
-                      onChange={(event) => update('signer_document', event.target.value)}
+                      onChange={(event) => update('signer_document', normalizeAlphanumericDocument(event.target.value, FIELD_LIMITS.signerDocument))}
                       disabled={saving || !canManage || subscriptionReadOnly}
                     />
                     {touched && <FieldError error={errors.signer_document || fieldErrors.signer_document} />}

@@ -1,10 +1,11 @@
-import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
+import { FIELD_LIMITS, isOverLimit } from '../../constants/fieldLimits.js';
 import { PERMISSIONS, ROLES } from '../../utils/permissions.js';
+import { normalizePhone } from '../../utils/validators.js';
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 
 export const CLINIC_PROFILE_FIELDS = [
-  { name: 'phone', label: 'Teléfono', type: 'tel', limit: FIELD_LIMITS.clinicPhone, maxLength: FIELD_LIMITS.clinicPhone.max, autoComplete: 'tel' },
+  { name: 'phone', label: 'Teléfono', type: 'tel', inputMode: 'numeric', limit: FIELD_LIMITS.clinicPhone, maxLength: FIELD_LIMITS.clinicPhone.max, autoComplete: 'tel' },
   { name: 'email', label: 'Correo electrónico', type: 'email', limit: FIELD_LIMITS.clinicEmail, maxLength: FIELD_LIMITS.clinicEmail.max },
   { name: 'address', label: 'Dirección', limit: FIELD_LIMITS.clinicAddress, maxLength: FIELD_LIMITS.clinicAddress.max },
   { name: 'city', label: 'Ciudad', limit: FIELD_LIMITS.clinicCity, maxLength: FIELD_LIMITS.clinicCity.max },
@@ -15,14 +16,14 @@ export const CLINIC_PROFILE_FIELDS = [
 export const AGENDA_FIELDS = [
   { name: 'opening_time', label: 'Hora de apertura', type: 'time' },
   { name: 'closing_time', label: 'Hora de cierre', type: 'time' },
-  { name: 'default_appointment_minutes', label: 'Duración de la cita (minutos)', type: 'number', min: 10, max: 240 },
+  { name: 'default_appointment_minutes', label: 'Duración de la cita (minutos)', type: 'number', min: 10, max: 240, maxLength: FIELD_LIMITS.numericSetting.max },
 ];
 
 export const REMINDER_FIELDS = [
-  { name: 'appointment_reminder_first_hours', label: 'Primer aviso de cita (horas antes)', type: 'number', min: 0, max: 168 },
-  { name: 'appointment_reminder_second_hours', label: 'Segundo aviso de cita (horas antes)', type: 'number', min: 0, max: 72 },
-  { name: 'control_reminder_first_days', label: 'Primer aviso de control (días antes)', type: 'number', min: 0, max: 60 },
-  { name: 'control_reminder_second_days', label: 'Segundo aviso de control (días antes)', type: 'number', min: 0, max: 30 },
+  { name: 'appointment_reminder_first_hours', label: 'Primer aviso de cita (horas antes)', type: 'number', min: 0, max: 168, maxLength: FIELD_LIMITS.numericSetting.max },
+  { name: 'appointment_reminder_second_hours', label: 'Segundo aviso de cita (horas antes)', type: 'number', min: 0, max: 72, maxLength: FIELD_LIMITS.numericSetting.max },
+  { name: 'control_reminder_first_days', label: 'Primer aviso de control (días antes)', type: 'number', min: 0, max: 60, maxLength: FIELD_LIMITS.numericSetting.max },
+  { name: 'control_reminder_second_days', label: 'Segundo aviso de control (días antes)', type: 'number', min: 0, max: 30, maxLength: FIELD_LIMITS.numericSetting.max },
 ];
 
 export const WORKING_DAYS = [
@@ -95,23 +96,17 @@ export function validateClinicProfile(values = {}, original = {}) {
   const errors = {};
   const phone = String(values.phone ?? '').trim();
   const email = String(values.email ?? '').trim();
-  const phoneLimit = maxLengthFor(FIELD_LIMITS.clinicPhone, original.phone);
-  const emailLimit = maxLengthFor(FIELD_LIMITS.clinicEmail, original.email);
-  const addressLimit = maxLengthFor(FIELD_LIMITS.clinicAddress, original.address);
-  const cityLimit = maxLengthFor(FIELD_LIMITS.clinicCity, original.city);
-  if (phone && (!/^[+\d][\d\s()-]+$/.test(phone) || phone.replace(/\D/g, '').length < 7)) {
-    errors.phone = `Ingresa un teléfono válido (máximo ${phoneLimit} caracteres).`;
-  } else if (phone.length > phoneLimit) {
-    errors.phone = `El teléfono debe tener máximo ${phoneLimit} caracteres.`;
+  if (phone && phone !== String(original.phone ?? '').trim() && !/^\d{10}$/.test(normalizePhone(phone))) {
+    errors.phone = 'El teléfono debe tener exactamente 10 dígitos.';
   }
-  if (email && (!isEmail(email) || email.length > emailLimit)) {
-    errors.email = `Ingresa un correo electrónico válido (máximo ${emailLimit} caracteres).`;
+  if (email && (!isEmail(email) || isOverLimit(email, FIELD_LIMITS.clinicEmail, original.email))) {
+    errors.email = `Ingresa un correo electrónico válido (máximo ${FIELD_LIMITS.clinicEmail.max} caracteres).`;
   }
-  if (String(values.address ?? '').trim().length > addressLimit) {
-    errors.address = `Máximo ${addressLimit} caracteres.`;
+  if (isOverLimit(String(values.address ?? '').trim(), FIELD_LIMITS.clinicAddress, original.address)) {
+    errors.address = `Máximo ${FIELD_LIMITS.clinicAddress.max} caracteres.`;
   }
-  if (String(values.city ?? '').trim().length > cityLimit) {
-    errors.city = `Máximo ${cityLimit} caracteres.`;
+  if (isOverLimit(String(values.city ?? '').trim(), FIELD_LIMITS.clinicCity, original.city)) {
+    errors.city = `Máximo ${FIELD_LIMITS.clinicCity.max} caracteres.`;
   }
 
   const reps = String(values.reps_code ?? '').trim();

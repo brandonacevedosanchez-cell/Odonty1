@@ -23,7 +23,7 @@ import { getFinanceSummary } from '../src/services/reportsService.js';
 const validItem = { description: 'Consulta general', quantity: '1', unit_price: '120000' };
 
 test('formats COP and normalizes money to two decimal places without Number conversion', () => {
-  assert.equal(formatCop('150000.00'), '$ 150.000');
+  assert.equal(formatCop('150000.00'), '$ 150.000,00');
   assert.equal(formatCop(null), '—');
   assert.equal(moneyText('120000'), '120000.00');
   assert.equal(moneyText('12,5'), '12.50');
