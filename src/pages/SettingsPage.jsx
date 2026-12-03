@@ -7,6 +7,7 @@ import BillingSettingsSection from './settings/BillingSettingsSection.jsx';
 import ClinicConfigPanel from './settings/ClinicConfigPanel.jsx';
 import PrivacyPolicySection from './settings/PrivacyPolicySection.jsx';
 import SecuritySection from './settings/SecuritySection.jsx';
+import SubscriptionSection from './settings/SubscriptionSection.jsx';
 import {
   AGENDA_FIELDS,
   REMINDER_FIELDS,
@@ -14,8 +15,8 @@ import {
 } from './settings/clinicConfig.js';
 
 export default function SettingsPage() {
-  const { can } = usePermissions();
-  const tabs = useMemo(() => availableSettingsTabs(can), [can]);
+  const { can, role } = usePermissions();
+  const tabs = useMemo(() => availableSettingsTabs(can, role), [can, role]);
   const [active, setActive] = useState(tabs[0]?.id ?? 'account');
 
   useEffect(() => {
@@ -73,6 +74,7 @@ export default function SettingsPage() {
         )}
         {active === 'billing' && <BillingSettingsSection />}
         {active === 'privacy' && <PrivacyPolicySection />}
+        {active === 'subscription' && <SubscriptionSection />}
       </div>
     </>
   );

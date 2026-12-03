@@ -1,5 +1,5 @@
 import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
-import { PERMISSIONS } from '../../utils/permissions.js';
+import { PERMISSIONS, ROLES } from '../../utils/permissions.js';
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 
@@ -43,11 +43,19 @@ export const SETTINGS_TABS = [
   { id: 'reminders', label: 'Recordatorios', permission: PERMISSIONS.CLINIC_SETTINGS },
   { id: 'billing', label: 'Facturación', permission: PERMISSIONS.BILLING_SETTINGS },
   { id: 'privacy', label: 'Política de datos', permission: PERMISSIONS.CLINIC_SETTINGS },
+  { id: 'subscription', label: 'Suscripción', permission: null, roles: [ROLES.ADMIN] },
 ];
 
-/** Pestañas visibles según permissions[] de /auth/me. */
-export function availableSettingsTabs(can) {
-  return SETTINGS_TABS.filter((tab) => !tab.permission || can(tab.permission));
+/**
+ * Pestañas visibles según permissions[] de /auth/me.
+ * Las pestañas con `roles` solo aparecen cuando se conoce el rol y coincide;
+ * así el super_admin no ve la suscripción de una clínica concreta.
+ */
+export function availableSettingsTabs(can, role = null) {
+  return SETTINGS_TABS.filter((tab) => {
+    if (tab.roles && !tab.roles.includes(role)) return false;
+    return !tab.permission || can(tab.permission);
+  });
 }
 
 /** "HH:MM" → "HH:MM:SS"; vacío → null. */

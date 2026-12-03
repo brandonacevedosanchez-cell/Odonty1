@@ -4,7 +4,7 @@ import { getMyClinic, updateMyClinic } from '../src/modules/clinicas/clinicServi
 import { createPatient, updatePatient } from '../src/services/patientsService.js';
 import { getSubscriptionStatus } from '../src/services/subscriptionsService.js';
 import * as tokens from '../src/services/tokenStorage.js';
-import { isSubscriptionReadOnly, subscriptionBanner } from '../src/utils/subscription.js';
+import { isSubscriptionReadOnly, subscriptionBanner, subscriptionCard } from '../src/utils/subscription.js';
 
 let calls;
 
@@ -112,4 +112,19 @@ test('consulta el estado de suscripción y distingue solo lectura', async () => 
     daysLeft: 4,
   });
   assert.equal(subscriptionBanner({ status: 'activa' }).tone, 'success');
+
+  const card = subscriptionCard({
+    plan_name: 'Plan Clínica',
+    status: 'por_vencer',
+    days_left: 4,
+    message: 'Renueva pronto.',
+  });
+  assert.equal(card.status, 'por_vencer');
+  assert.equal(card.tone, 'warning');
+  assert.equal(card.planName, 'Plan Clínica');
+  assert.equal(card.daysLeft, 4);
+  assert.equal(card.message, 'Renueva pronto.');
+
+  assert.equal(subscriptionCard({ status: 'activa', read_only: true }).status, 'solo_lectura');
+  assert.equal(subscriptionCard({ status: 'en_gracia', grace_days_left: 3 }).graceDaysLeft, 3);
 });

@@ -79,7 +79,7 @@ export default function ChangePasswordForm({ onSuccess, currentLabel = 'Contrase
   return (
     <form onSubmit={handleSubmit} noValidate className="form">
       {subscriptionReadOnly && (
-        <Alert type="error">La suscripción está en modo solo lectura; no se puede cambiar la contraseña.</Alert>
+        <Alert type="error">Tu suscripción está en solo lectura. Revisa Configuración.</Alert>
       )}
       {formError && <Alert type="error">{formError}</Alert>}
 

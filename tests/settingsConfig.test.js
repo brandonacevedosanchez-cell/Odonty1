@@ -22,6 +22,17 @@ test('las pestañas respetan permissions[] de /auth/me', () => {
   assert.deepEqual(withBilling, ['account', 'security', 'billing']);
 });
 
+test('la pestaña Suscripción solo aparece para el administrador de la clínica', () => {
+  const admin = availableSettingsTabs(() => true, 'admin').map((tab) => tab.id);
+  assert.ok(admin.includes('subscription'));
+
+  const superAdmin = availableSettingsTabs(() => true, 'super_admin').map((tab) => tab.id);
+  assert.equal(superAdmin.includes('subscription'), false);
+
+  const dentist = availableSettingsTabs(() => true, 'odontologo').map((tab) => tab.id);
+  assert.equal(dentist.includes('subscription'), false);
+});
+
 test('valida los datos de contacto y REPS de la clínica', () => {
   assert.deepEqual(validateClinicProfile({}), {});
   assert.match(validateClinicProfile({ email: 'no-es-correo' }).email, /correo/);
