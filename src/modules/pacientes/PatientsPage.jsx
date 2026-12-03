@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Alert, EmptyState, ErrorState, LoadingState, Spinner } from '../../components/Feedback.jsx';
 import Icon from '../../components/Icon.jsx';
 import PageHeader from '../../components/PageHeader.jsx';
+import WhatsAppButton from '../../components/WhatsAppButton.jsx';
+import WhatsAppDialog from '../../components/WhatsAppDialog.jsx';
 import { useToast } from '../../context/ToastContext.jsx';
 import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
@@ -22,6 +24,7 @@ import { ApiError, getErrorMessage, getFieldErrors } from '../../utils/errors.js
 import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
 import { readPatientsQuery } from '../../utils/patientsSearch.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
+import { whatsappAccess } from '../../utils/whatsapp.js';
 import {
   isMinor,
   validateBirthDate,
@@ -142,9 +145,13 @@ export default function PatientsPage() {
   const canEdit = can(PERMISSIONS.PATIENTS_EDIT);
   const canViewClinicalHistory = can(PERMISSIONS.CLINICAL_HISTORY_VIEW);
   const canViewAudit = can(PERMISSIONS.AUDIT_VIEW);
+  const whatsapp = whatsappAccess(can);
 
   const location = useLocation();
+  const quickCreateHandled = useRef('');
+  const patientFromUrlHandled = useRef('');
   const queryFromUrl = readPatientsQuery(location.search);
+  const patientIdFromUrl = new URLSearchParams(location.search).get('paciente');
   const [query, setQuery] = useState(queryFromUrl);
   const [debouncedQuery, setDebouncedQuery] = useState(queryFromUrl);
   const [offset, setOffset] = useState(0);
@@ -167,6 +174,7 @@ export default function PatientsPage() {
   const [editError, setEditError] = useState('');
   const [editFieldErrors, setEditFieldErrors] = useState({});
   const [editSaving, setEditSaving] = useState(false);
+  const [whatsappTarget, setWhatsappTarget] = useState(null);
 
   const { data, loading, error, reload } = useAsync(
     () => listPatients({ search: debouncedQuery, limit: LIMIT, offset }),
@@ -178,6 +186,22 @@ export default function PatientsPage() {
     setQuery(queryFromUrl);
     setOffset(0);
   }, [location.key, queryFromUrl]);
+
+  // Acceso rápido del tablero: /pacientes?nuevo=1 abre el formulario una vez por navegación.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get('nuevo') !== '1' || quickCreateHandled.current === location.key) return;
+    quickCreateHandled.current = location.key;
+    if (!canCreate || subscriptionReadOnly) return;
+    openCreate();
+  }, [canCreate, location.key, location.search, subscriptionReadOnly]);
+
+  // Enlace directo a una ficha (por ejemplo, desde el error PHONE_NOT_WHATSAPP).
+  useEffect(() => {
+    if (!canView || !patientIdFromUrl || patientFromUrlHandled.current === location.key) return;
+    patientFromUrlHandled.current = location.key;
+    openPatient({ id: patientIdFromUrl });
+  }, [canView, location.key, patientIdFromUrl]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -806,6 +830,11 @@ export default function PatientsPage() {
               </p>
             </div>
             <div className="module-section-heading__actions">
+              {whatsapp.patient && selected.id != null && (
+                <WhatsAppButton
+                  onClick={() => setWhatsappTarget({ type: 'patient', id: selected.id, patientId: selected.id })}
+                />
+              )}
               {canViewAudit && selected.id != null && (
                 <Link
                   className="btn btn--secondary btn--sm"
@@ -982,6 +1011,12 @@ export default function PatientsPage() {
           </>
         )}
       </section>
+
+      <WhatsAppDialog
+        open={Boolean(whatsappTarget)}
+        target={whatsappTarget}
+        onClose={() => setWhatsappTarget(null)}
+      />
     </>
   );
 }

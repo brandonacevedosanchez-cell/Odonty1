@@ -142,12 +142,12 @@ export const checkPatient = ({ documentNumber, documentType = 'CC' }) =>
   );
 
 /** GET /patients (permiso patients.view). Devuelve { data, total }. */
-export const listPatients = ({ search = '', limit = 50, offset = 0 } = {}) =>
+export const listPatients = ({ search = '', limit = 50, offset = 0, signal } = {}) =>
   requestPaginated(`/patients${buildQuery({
     search,
     limit: clampApiListLimit(limit),
     offset: clampApiListOffset(offset),
-  })}`);
+  })}`, { signal });
 
 /** GET /patients/{id} (permiso patients.view). */
 export const getPatient = (patientId) => request(`/patients/${encodeURIComponent(patientId)}`);
