@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom';
 import Icon from '../components/Icon.jsx';
 import Logo from '../components/Logo.jsx';
 import { usePermissions } from '../hooks/usePermissions.js';
-import { CLINICAL_MODULES, NAV_SECTIONS } from '../routes/navigation.js';
+import { CLINICAL_MODULES, moduleHasPermission, NAV_SECTIONS } from '../routes/navigation.js';
 import { initials } from '../utils/format.js';
 import { getPermissions, roleLabel } from '../utils/permissions.js';
 
@@ -23,11 +23,14 @@ function NavItem({ item, onNavigate }) {
 export default function Sidebar({ open, onClose, onSignOut }) {
   const { can, user } = usePermissions();
   const clinicalPermissions = getPermissions(user);
-  const clinicalModules = CLINICAL_MODULES.filter((module) => clinicalPermissions.includes(module.permission));
+  const clinicalModules = CLINICAL_MODULES.filter((module) => moduleHasPermission(module, clinicalPermissions));
 
   const sections = NAV_SECTIONS.map((section) => ({
     ...section,
-    items: section.items.filter((item) => (!item.permission || can(item.permission)) && (!item.role || user?.role_name === item.role)),
+    items: section.items.filter((item) => (
+      (item.permissions ? item.permissions.some((permission) => clinicalPermissions.includes(permission)) : !item.permission || can(item.permission))
+      && (!item.role || user?.role_name === item.role)
+    )),
   })).filter((section) => section.items.length > 0);
 
   return (

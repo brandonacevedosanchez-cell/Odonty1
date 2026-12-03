@@ -9,33 +9,36 @@ import { usePermissions } from '../../hooks/usePermissions.js';
 import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { getBillingSettings, updateBillingSettings } from '../../services/billingService.js';
 import { isUnavailableError } from '../../utils/apiAvailability.js';
-import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
+import { FIELD_LIMITS, isOverLimit, maxLengthFor } from '../../constants/fieldLimits.js';
 import { getErrorMessage } from '../../utils/errors.js';
 import { PERMISSIONS } from '../../utils/permissions.js';
 
 const FIELDS = [
   { name: 'invoice_prefix', label: 'Prefijo de factura', hint: `Hasta ${FIELD_LIMITS.invoicePrefix.max} letras mayúsculas o dígitos. Por defecto: FAC.`, maxLength: FIELD_LIMITS.invoicePrefix.max },
-  { name: 'next_number', label: 'Siguiente número', hint: 'Debe ser mayor que el último número usado.', type: 'number', min: 1 },
-  { name: 'payment_terms_days', label: 'Días de plazo', hint: 'Entre 0 y 365 días.', type: 'number', min: 0, max: 365 },
+  { name: 'next_number', label: 'Siguiente número', hint: 'Debe ser mayor que el último número usado.', type: 'number', min: 1, maxLength: FIELD_LIMITS.invoiceSequence.max },
+  { name: 'payment_terms_days', label: 'Días de plazo', hint: 'Entre 0 y 365 días.', type: 'number', min: 0, max: 365, maxLength: FIELD_LIMITS.numericSetting.max },
 ];
 
 function validate(values, original = {}) {
   const errors = {};
-  const prefixMax = FIELD_LIMITS.invoicePrefix.max;
-  if (!new RegExp(`^[A-Z0-9]{1,${prefixMax}}$`).test(String(values.invoice_prefix ?? '').trim())) {
-    errors.invoice_prefix = `Usa entre 1 y ${prefixMax} letras mayúsculas o dígitos.`;
+  const prefix = String(values.invoice_prefix ?? '').trim();
+  const prefixMax = maxLengthFor(FIELD_LIMITS.invoicePrefix, original.invoice_prefix);
+  if (isOverLimit(prefix, FIELD_LIMITS.invoicePrefix, original.invoice_prefix)
+    || !new RegExp(`^[A-Z0-9]{1,${prefixMax}}$`).test(prefix)) {
+    errors.invoice_prefix = `Usa entre 1 y ${FIELD_LIMITS.invoicePrefix.max} letras mayúsculas o dígitos.`;
   }
   const nextNumber = Number(values.next_number);
-  if (!Number.isInteger(nextNumber) || nextNumber < 1) errors.next_number = 'Ingresa un número entero mayor o igual a 1.';
+  if (!Number.isInteger(nextNumber) || nextNumber < 1
+    || isOverLimit(values.next_number, FIELD_LIMITS.invoiceSequence, original.next_number)) {
+    errors.next_number = `Ingresa un número entero entre 1 y ${FIELD_LIMITS.invoiceSequence.max} dígitos.`;
+  }
   const days = Number(values.payment_terms_days);
   if (!Number.isInteger(days) || days < 0 || days > 365) errors.payment_terms_days = 'Ingresa un número entero entre 0 y 365.';
-  const footerMax = maxLengthFor(FIELD_LIMITS.invoiceFooter, original.footer_text);
-  if (String(values.footer_text ?? '').length > footerMax) {
-    errors.footer_text = `El pie de la factura debe tener máximo ${footerMax} caracteres.`;
+  if (isOverLimit(values.footer_text, FIELD_LIMITS.invoiceFooter, original.footer_text)) {
+    errors.footer_text = `El pie de la factura debe tener máximo ${FIELD_LIMITS.invoiceFooter.max} caracteres.`;
   }
   return errors;
 }
-
 export default function BillingSettingsSection() {
   const toast = useToast();
   const { user, can } = usePermissions();
@@ -121,15 +124,18 @@ export default function BillingSettingsSection() {
                 <span className="field__label">{field.label}</span>
                 <input
                   className="input"
-                  type={field.type ?? 'text'}
-                  min={field.min}
-                  max={field.max}
-                  maxLength={field.maxLength}
+                  type={field.type === 'number' ? 'text' : field.type ?? 'text'}
+                  maxLength={field.maxLength
+                    ? maxLengthFor({ max: field.maxLength }, settings?.[field.name])
+                    : undefined}
+                  inputMode={field.type === 'number' ? 'numeric' : undefined}
                   value={values[field.name]}
                   onChange={(event) => {
+                    const raw = event.target.value;
+                    if (field.type === 'number' && !/^\d*$/.test(raw)) return;
                     const value = field.name === 'invoice_prefix'
-                      ? event.target.value.toUpperCase()
-                      : event.target.value;
+                      ? raw.toUpperCase()
+                      : raw;
                     setValues((current) => ({ ...current, [field.name]: value }));
                     setError('');
                   }}

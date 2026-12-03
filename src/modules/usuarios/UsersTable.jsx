@@ -3,10 +3,11 @@ import Icon from '../../components/Icon.jsx';
 import { usePermissions } from '../../hooks/usePermissions.js';
 import { PERMISSIONS, roleOptionsFor } from '../../utils/permissions.js';
 
-export default function UsersTable({ users, onChangeRole, onEdit, onToggleActive, readOnly = false }) {
+export default function UsersTable({ users, onChangeRole, onEdit, onToggleActive, onManagePermissions, readOnly = false }) {
   const { user: me, can, roleChangeAccess } = usePermissions();
   const canEdit = can(PERMISSIONS.USERS_EDIT);
   const canManageActive = can(PERMISSIONS.USERS_MANAGE_ACTIVE);
+  const canManagePermissions = can(PERMISSIONS.USERS_MANAGE_PERMISSIONS);
 
   return (
     <div className="table-wrap">
@@ -35,10 +36,12 @@ export default function UsersTable({ users, onChangeRole, onEdit, onToggleActive
             return (
               <tr key={u.id}>
                 <td data-label="Nombre">
-                  <span className="cell-strong">{u.full_name}</span>
+                  <span className="cell-strong table-cell-truncate" title={u.full_name}>{u.full_name}</span>
                   {isSelf && <span className="cell-tag">Tú</span>}
                 </td>
-                <td data-label="Correo">{u.email}</td>
+                <td data-label="Correo">
+                  <span className="table-cell-truncate" title={u.email}>{u.email}</span>
+                </td>
                 <td data-label="Documento">{u.document_number || '—'}</td>
                 <td data-label="Teléfono">{u.phone_number || '—'}</td>
                 <td data-label="Rol">
@@ -62,6 +65,18 @@ export default function UsersTable({ users, onChangeRole, onEdit, onToggleActive
                     >
                       <Icon name="edit" size={15} /> Editar
                     </button>
+                    {canManagePermissions && (
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--sm"
+                        onClick={() => onManagePermissions(u)}
+                        disabled={readOnly}
+                        title={readOnly ? 'Deshabilitado en modo de solo lectura' : 'Gestionar permisos delegables'}
+                        aria-label={`Gestionar permisos de ${u.full_name}`}
+                      >
+                        <Icon name="shield" size={15} /> Permisos
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn--ghost btn--sm"

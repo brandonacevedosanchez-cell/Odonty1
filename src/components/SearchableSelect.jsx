@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
+import { FIELD_LIMITS } from '../constants/fieldLimits.js';
 
 /**
  * Select con búsqueda para listas largas (por ejemplo, el catálogo de EPS).
@@ -67,6 +68,7 @@ export default function SearchableSelect({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            maxLength={FIELD_LIMITS.searchQuery.max}
             placeholder="Buscar…"
             aria-label="Buscar opción"
             autoFocus

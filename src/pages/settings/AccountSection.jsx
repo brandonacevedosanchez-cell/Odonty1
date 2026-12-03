@@ -5,6 +5,7 @@ import { FieldError } from '../../components/FormField.jsx';
 import UnavailableNotice from '../../components/UnavailableNotice.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
+import { normalizePhone } from '../../utils/validators.js';
 import { useToast } from '../../context/ToastContext.jsx';
 import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { updateMe } from '../../services/authService.js';
@@ -48,8 +49,8 @@ export default function AccountSection() {
 
   function validate() {
     const next = {};
-    const name = validateFullName(values.full_name);
-    const phone = validateContactPhone(values.phone_number);
+    const name = validateFullName(values.full_name, user?.full_name);
+    const phone = validateContactPhone(values.phone_number, user?.phone_number);
     if (name) next.full_name = name;
     if (phone) next.phone_number = phone;
     return next;
@@ -135,7 +136,8 @@ export default function AccountSection() {
                 type="tel"
                 value={values.phone_number}
                 maxLength={maxLengthFor(FIELD_LIMITS.phoneNumber, user?.phone_number)}
-                onChange={(event) => setValues((current) => ({ ...current, phone_number: event.target.value }))}
+                inputMode="numeric"
+                onChange={(event) => setValues((current) => ({ ...current, phone_number: normalizePhone(event.target.value) }))}
                 disabled={saving || subscriptionReadOnly}
                 autoComplete="tel"
               />

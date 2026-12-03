@@ -69,6 +69,15 @@
   background: var(--primary-hover);
 }
 
+.btn--danger {
+  color: #fff;
+  background: #b91c1c;
+}
+
+.btn--danger:hover {
+  background: #991b1b;
+}
+
 .btn--secondary {
   color: var(--slate-700);
   background: var(--surface);
@@ -730,6 +739,15 @@ section[aria-labelledby='appointment-form-heading'] select.input:disabled {
 
 .table td {
   overflow-wrap: anywhere;
+}
+
+.table-cell-truncate {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .table thead th {

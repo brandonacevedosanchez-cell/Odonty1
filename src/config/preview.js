@@ -1,3 +1,5 @@
+import { ROLE_PERMISSIONS } from '../utils/permissions.js';
+
 export const PREVIEW_MODE = import.meta.env?.VITE_PREVIEW_MODE === 'true';
 
 export const PREVIEW_USER = Object.freeze({
@@ -7,6 +9,7 @@ export const PREVIEW_USER = Object.freeze({
   document_number: '12345678',
   phone_number: '3001234567',
   role_name: 'super_admin',
+  permissions: ROLE_PERMISSIONS.super_admin,
   is_active: true,
   must_change_password: false,
 });
@@ -20,6 +23,7 @@ export const PREVIEW_USERS = Object.freeze([
     document_number: '1023456789',
     phone_number: '3005551234',
     role_name: 'odontologo',
+    permissions: ROLE_PERMISSIONS.odontologo,
     is_active: true,
     must_change_password: false,
   },
@@ -30,6 +34,7 @@ export const PREVIEW_USERS = Object.freeze([
     document_number: '9876543210',
     phone_number: '3105559876',
     role_name: 'recepcionista',
+    permissions: ROLE_PERMISSIONS.recepcionista,
     is_active: true,
     must_change_password: true,
   },

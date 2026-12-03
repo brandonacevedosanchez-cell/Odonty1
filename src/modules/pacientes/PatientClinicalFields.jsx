@@ -11,6 +11,7 @@ import {
 } from '../../constants/apiValues.js';
 import { EPS_OPTIONS, EPS_SELECT_OPTIONS } from '../../constants/eps.js';
 import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
+import { normalizeAlphanumericDocument, normalizePhone } from '../../utils/validators.js';
 import { PATIENT_DISABILITIES, PATIENT_ETHNICITIES } from '../../utils/ministryFields.js';
 
 export const DOCUMENT_TYPES = PATIENT_DOCUMENT_TYPES;
@@ -185,7 +186,20 @@ export default function PatientClinicalFields({
   const fieldError = (name) => <FieldError error={errors[name]} />;
   const field = (name) => ({
     value: values[name] ?? '',
-    onChange: (event) => onChange(name, event.target.value),
+    onChange: (event) => {
+      let value = event.target.value;
+      if (name === 'guardian_document_number') {
+        value = normalizeAlphanumericDocument(
+          value,
+          FIELD_LIMITS.patientGuardianDocumentNumber,
+          originalValues?.guardian_document_number,
+        );
+      }
+      if (name === 'guardian_phone' || name === 'emergency_contact_phone') {
+        value = normalizePhone(value);
+      }
+      onChange(name, value);
+    },
     disabled,
   });
 
@@ -200,7 +214,9 @@ export default function PatientClinicalFields({
             maxLength={maxLengthFor(FIELD_LIMITS.patientAlerts, originalValues?.[name])}
             {...field(name)}
           />
-          <span className="field__hint">Máximo {PATIENT_ALERT_MAX_LENGTH} caracteres.</span>
+          <span className="field__hint">
+            {String(values[name] ?? '').length} / {PATIENT_ALERT_MAX_LENGTH} caracteres
+          </span>
           {fieldError(name)}
         </label>
       ))}
@@ -291,7 +307,7 @@ export default function PatientClinicalFields({
           </label>
           <label className="field">
             <span className="field__label">Teléfono del responsable <RequiredMark /></span>
-            <input className="input" type="tel" maxLength={maxLengthFor(FIELD_LIMITS.patientGuardianPhone, originalValues.guardian_phone)} required {...field('guardian_phone')} />
+            <input className="input" type="tel" inputMode="numeric" autoComplete="tel" maxLength={maxLengthFor(FIELD_LIMITS.patientGuardianPhone, originalValues.guardian_phone)} required {...field('guardian_phone')} />
             {fieldError('guardian_phone')}
           </label>
           <label className="field">
@@ -312,7 +328,7 @@ export default function PatientClinicalFields({
       </label>
       <label className="field">
         <span className="field__label">Teléfono del contacto</span>
-        <input className="input" type="tel" maxLength={maxLengthFor(FIELD_LIMITS.patientEmergencyContactPhone, originalValues.emergency_contact_phone)} placeholder="Opcional" {...field('emergency_contact_phone')} />
+        <input className="input" type="tel" inputMode="numeric" autoComplete="tel" maxLength={maxLengthFor(FIELD_LIMITS.patientEmergencyContactPhone, originalValues.emergency_contact_phone)} placeholder="Opcional" {...field('emergency_contact_phone')} />
         {fieldError('emergency_contact_phone')}
       </label>
 

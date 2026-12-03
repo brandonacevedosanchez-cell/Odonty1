@@ -4,9 +4,10 @@ import { PERMISSIONS, ROLES } from '../utils/permissions.js';
 export const CLINICAL_MODULES = [
   { id: 'pacientes', label: 'Pacientes', path: '/pacientes', icon: 'users', description: 'Consulta y administración de pacientes.', permission: PERMISSIONS.PATIENTS_VIEW },
   { id: 'citas', label: 'Citas y agenda', path: '/citas', icon: 'calendar', description: 'Agenda de citas de la clínica.', permission: PERMISSIONS.APPOINTMENTS_VIEW },
+  { id: 'controles', label: 'Controles', path: '/controles', icon: 'clock', description: 'Seguimiento de controles de pacientes.', permissions: [PERMISSIONS.CONTROLS_VIEW, PERMISSIONS.CONTROLS_CREATE, PERMISSIONS.CONTROLS_EDIT] },
   { id: 'historia', label: 'Historia clínica', path: '/historia-clinica', icon: 'file-text', description: 'Consulta de antecedentes y evolución clínica.', permission: PERMISSIONS.CLINICAL_HISTORY_VIEW },
   { id: 'odontograma', label: 'Odontograma', path: '/odontograma', icon: 'tooth', description: 'Consulta visual de piezas dentales.', permission: PERMISSIONS.ODONTOGRAM_VIEW },
-  { id: 'facturacion', label: 'Facturación y pagos', path: '/facturacion', icon: 'credit-card', description: 'Consulta de facturas y pagos.', permission: PERMISSIONS.BILLING_VIEW },
+  { id: 'facturacion', label: 'Facturación y pagos', path: '/facturacion', icon: 'credit-card', description: 'Consulta de facturas y pagos.', permissions: [PERMISSIONS.BILLING_VIEW, PERMISSIONS.EXPENSES_MANAGE, PERMISSIONS.REPORTS_VIEW] },
   { id: 'notificaciones', label: 'Notificaciones', path: '/notificaciones', icon: 'bell', description: 'Centro de notificaciones del sistema.', permission: PERMISSIONS.NOTIFICATIONS_VIEW },
 ];
 
@@ -23,11 +24,17 @@ export const NAV_SECTIONS = [
     items: [
       { id: 'users', label: 'Usuarios', path: '/usuarios', icon: 'users', permission: PERMISSIONS.USERS_VIEW },
       { id: 'roles', label: 'Roles y permisos', path: '/roles', icon: 'shield-check', permission: PERMISSIONS.USERS_VIEW },
-      { id: 'audit', label: 'Auditoría', path: '/auditoria', icon: 'audit', permission: PERMISSIONS.AUDIT_VIEW },
+      { id: 'audit', label: 'Auditoría', path: '/auditoria', icon: 'audit', permissions: [PERMISSIONS.AUDIT_VIEW, PERMISSIONS.CLINICAL_HISTORY_AUDIT] },
       { id: 'clinics', label: 'Clínicas', path: '/clinicas', icon: 'home', permission: PERMISSIONS.CLINICS_REVIEW, role: ROLES.SUPER_ADMIN },
     ],
   },
 ];
+
+export function moduleHasPermission(module, permissions = []) {
+  return module.permissions
+    ? module.permissions.some((permission) => permissions.includes(permission))
+    : permissions.includes(module.permission);
+}
 
 const TITLES = [
   ['/usuarios/nuevo', 'Crear trabajador'],

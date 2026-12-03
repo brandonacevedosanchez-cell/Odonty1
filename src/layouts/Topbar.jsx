@@ -6,6 +6,7 @@ import { PREVIEW_MODE } from '../config/preview.js';
 import { usePermissions } from '../hooks/usePermissions.js';
 import { getSectionTitle } from '../routes/navigation.js';
 import { getUnreadNotificationCount } from '../services/notificationsService.js';
+import { notificationBellPresentation } from '../utils/notificationBell.js';
 import { buildPatientsSearchPath } from '../utils/patientsSearch.js';
 import { PERMISSIONS } from '../utils/permissions.js';
 
@@ -35,29 +36,34 @@ export default function Topbar({ onMenu }) {
   const canSearchPatients = can(PERMISSIONS.PATIENTS_VIEW);
   const [searchTerm, setSearchTerm] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
-  const [unreadError, setUnreadError] = useState(false);
+  const [unreadError, setUnreadError] = useState(null);
+  const bellPresentation = notificationBellPresentation(canViewNotifications, unreadError);
   const today = new Date();
 
   useEffect(() => {
     if (!canViewNotifications || PREVIEW_MODE) return undefined;
 
+    setUnreadError(null);
+    setUnreadCount(0);
     let cancelled = false;
     let timer = null;
     let inFlight = false;
+    let forbidden = false;
 
     const load = async () => {
-      if (cancelled || inFlight) return;
+      if (cancelled || inFlight || forbidden) return;
       inFlight = true;
       try {
         const data = await getUnreadNotificationCount();
         if (cancelled) return;
         const unread = Number(data?.unread);
         setUnreadCount(Number.isFinite(unread) && unread >= 0 ? unread : 0);
-        setUnreadError(false);
+        setUnreadError(null);
       } catch (error) {
         // Un fallo de red o del endpoint no cierra la sesión ni rompe la barra.
         // El cliente API solo invalida la sesión ante un 401 confirmado.
-        if (!cancelled) setUnreadError(true);
+        if (!cancelled) setUnreadError(error);
+        if (Number(error?.status) === 403) forbidden = true;
         if (import.meta.env?.DEV) {
           console.warn('No se pudo actualizar el contador de notificaciones.', error);
         }
@@ -128,14 +134,14 @@ export default function Topbar({ onMenu }) {
           <span className="topbar__date-compact">{shortDateFormatter.format(today)}</span>
         </time>
 
-        {canViewNotifications && (
+        {bellPresentation.visible && (
           <Link
             to="/notificaciones"
             className="topbar__icon-button"
-            aria-label={unreadError
-              ? 'Notificaciones. No se pudo actualizar el contador.'
+            aria-label={bellPresentation.errorMessage
+              ? `Notificaciones. ${bellPresentation.errorMessage}.`
               : unreadCount > 0 ? `Notificaciones, ${unreadCount} sin leer` : 'Notificaciones'}
-            title={unreadError ? 'No se pudo actualizar el contador de notificaciones' : 'Notificaciones'}
+            title={bellPresentation.errorMessage || 'Notificaciones'}
           >
             <Icon name="bell" size={20} />
             {unreadCount > 0 && (

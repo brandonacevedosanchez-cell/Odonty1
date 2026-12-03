@@ -664,6 +664,7 @@ export default function OdontogramPage() {
                           <label className="field">
                             <span className="field__label">Notas</span>
                             <textarea className="input module-textarea" value={values.notes} onChange={(event) => { setValues((v) => ({ ...v, notes: event.target.value })); setFieldErrors((current) => ({ ...current, notes: '' })); }} disabled={saving} maxLength={FIELD_LIMITS.odontogramNotes.max} />
+                            <span className="field__hint">{String(values.notes ?? '').length}/{FIELD_LIMITS.odontogramNotes.max} caracteres.</span>
                             <FieldError error={fieldErrors.notes} />
                           </label>
                           <button type="submit" className="btn btn--primary" disabled={saving || subscriptionReadOnly || Boolean(registrationWindow && !registrationWindow.allowed)}>

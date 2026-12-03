@@ -3,6 +3,7 @@ import AppLayout from '../layouts/AppLayout.jsx';
 import AppointmentsPage from '../modules/citas/AppointmentsPage.jsx';
 import BillingPage from '../modules/facturacion/BillingPage.jsx';
 import ClinicalHistoryPage from '../modules/historia-clinica/ClinicalHistoryPage.jsx';
+import ControlsPage from '../modules/controles/ControlsPage.jsx';
 import NotificationsPage from '../modules/notificaciones/NotificationsPage.jsx';
 import OdontogramPage from '../modules/odontograma/OdontogramPage.jsx';
 import PatientsPage from '../modules/pacientes/PatientsPage.jsx';
@@ -20,12 +21,13 @@ import MfaPage from '../pages/MfaPage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
 import SettingsPage from '../pages/SettingsPage.jsx';
 import { PERMISSIONS } from '../utils/permissions.js';
-import { GuestRoute, ProtectedRoute, RequirePermission } from './guards.jsx';
+import { GuestRoute, ProtectedRoute, RequireAnyPermission, RequirePermission } from './guards.jsx';
 import { CLINICAL_MODULES } from './navigation.js';
 
 const CLINICAL_PAGES = {
   pacientes: PatientsPage,
   citas: AppointmentsPage,
+  controles: ControlsPage,
   historia: ClinicalHistoryPage,
   odontograma: OdontogramPage,
   facturacion: BillingPage,
@@ -56,7 +58,7 @@ export default function AppRoutes() {
           <Route element={<RequirePermission permission={PERMISSIONS.USERS_CREATE} />}>
             <Route path="usuarios/nuevo" element={<CreateUserPage />} />
           </Route>
-          <Route element={<RequirePermission permission={PERMISSIONS.AUDIT_VIEW} />}>
+          <Route element={<RequireAnyPermission permissions={[PERMISSIONS.AUDIT_VIEW, PERMISSIONS.CLINICAL_HISTORY_AUDIT]} />}>
             <Route path="auditoria" element={<AuditPage />} />
           </Route>
           <Route element={<RequirePermission permission={PERMISSIONS.CLINICS_REVIEW} strict />}>
@@ -65,8 +67,13 @@ export default function AppRoutes() {
 
           {CLINICAL_MODULES.map((module) => {
             const Page = CLINICAL_PAGES[module.id];
+            const PermissionGuard = module.permissions ? (
+              <RequireAnyPermission permissions={module.permissions} />
+            ) : (
+              <RequirePermission permission={module.permission} strict />
+            );
             return (
-              <Route key={module.id} element={<RequirePermission permission={module.permission} strict />}>
+              <Route key={module.id} element={PermissionGuard}>
                 <Route path={module.path.slice(1)} element={<Page />} />
               </Route>
             );

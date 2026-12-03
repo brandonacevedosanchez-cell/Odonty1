@@ -12,6 +12,7 @@ export const PERMISSIONS = Object.freeze({
   USERS_EDIT: 'users.edit',
   USERS_MANAGE_ROLE: 'users.manage_role',
   USERS_MANAGE_ACTIVE: 'users.manage_active',
+  USERS_MANAGE_PERMISSIONS: 'users.manage_permissions',
   AUDIT_VIEW: 'audit.view',
   CLINICS_REVIEW: 'clinics.review',
   CLINIC_SETTINGS: 'clinic.settings',
@@ -26,6 +27,7 @@ export const PERMISSIONS = Object.freeze({
   // Historia clínica
   CLINICAL_HISTORY_VIEW: 'clinical_history.view',
   CLINICAL_HISTORY_CREATE: 'clinical_history.create',
+  CLINICAL_HISTORY_AUDIT: 'clinical_history.audit',
   // Odontograma
   ODONTOGRAM_VIEW: 'odontogram.view',
   ODONTOGRAM_CREATE: 'odontogram.create',
@@ -67,6 +69,7 @@ export const PERMISSION_LABELS = {
   [PERMISSIONS.APPOINTMENTS_EDIT]: 'Reprogramar, cancelar y cambiar estado de citas',
   [PERMISSIONS.CLINICAL_HISTORY_VIEW]: 'Consultar historia clínica',
   [PERMISSIONS.CLINICAL_HISTORY_CREATE]: 'Registrar consultas clínicas',
+  [PERMISSIONS.CLINICAL_HISTORY_AUDIT]: 'Consultar accesos a historia clínica',
   [PERMISSIONS.ODONTOGRAM_VIEW]: 'Consultar odontograma',
   [PERMISSIONS.ODONTOGRAM_CREATE]: 'Registrar hallazgos del odontograma',
   [PERMISSIONS.BILLING_VIEW]: 'Consultar facturación y pagos',
@@ -91,6 +94,7 @@ export const ROLE_PERMISSIONS = {
     PERMISSIONS.USERS_EDIT,
     PERMISSIONS.USERS_MANAGE_ROLE,
     PERMISSIONS.USERS_MANAGE_ACTIVE,
+    PERMISSIONS.USERS_MANAGE_PERMISSIONS,
     PERMISSIONS.AUDIT_VIEW,
     PERMISSIONS.CLINICS_REVIEW,
     PERMISSIONS.CLINIC_SETTINGS,
@@ -115,6 +119,7 @@ export const ROLE_PERMISSIONS = {
     PERMISSIONS.USERS_EDIT,
     PERMISSIONS.USERS_MANAGE_ROLE,
     PERMISSIONS.USERS_MANAGE_ACTIVE,
+    PERMISSIONS.USERS_MANAGE_PERMISSIONS,
     PERMISSIONS.AUDIT_VIEW,
     PERMISSIONS.CLINIC_SETTINGS,
     PERMISSIONS.BILLING_SETTINGS,
@@ -181,10 +186,7 @@ export const ALL_ROLES = Object.values(ROLES);
 export const roleLabel = (role) => ROLE_LABELS[role] ?? role ?? '—';
 
 export function getPermissions(user) {
-  // GET /auth/me puede devolver permissions[]; es la fuente autoritativa del backend.
-  // Si no viene, se usa la matriz de referencia por rol.
-  if (Array.isArray(user?.permissions)) return user.permissions;
-  return ROLE_PERMISSIONS[user?.role_name] ?? [];
+  return Array.isArray(user?.permissions) ? user.permissions : [];
 }
 
 export function can(user, permission) {

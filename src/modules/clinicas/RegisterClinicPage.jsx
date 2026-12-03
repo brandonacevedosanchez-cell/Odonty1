@@ -7,6 +7,7 @@ import { PasswordField, TextField } from '../../components/FormField.jsx';
 import Icon from '../../components/Icon.jsx';
 import { SLOW_SERVER_MESSAGE, useSlowLoading } from '../../hooks/useSlowLoading.js';
 import { ApiError, getErrorMessage } from '../../utils/errors.js';
+import { normalizeDigits, normalizePhone } from '../../utils/validators.js';
 import {
   CLINIC_FILE_ACCEPT,
   calculateNitCheckDigit,
@@ -72,9 +73,14 @@ export default function RegisterClinicPage() {
   const suggestedDv = calculateNitCheckDigit(values.nit);
 
   const updateValue = (field) => (event) => {
-    const value = ['nit', 'document_number', 'phone_number', 'nit_dv'].includes(field)
-      ? event.target.value.replace(/\D/g, '')
-      : event.target.value;
+    let value = event.target.value;
+    if (field === 'document_number') {
+      value = normalizeDigits(value, FIELD_LIMITS.clinicAdminDocumentNumber.max);
+    } else if (field === 'phone_number') {
+      value = normalizePhone(value);
+    } else if (field === 'nit' || field === 'nit_dv') {
+      value = value.replace(/\D/g, '');
+    }
     setValues((current) => ({ ...current, [field]: value }));
     setServerErrors((current) => ({ ...current, [field]: '' }));
     setFormError('');
@@ -239,6 +245,7 @@ export default function RegisterClinicPage() {
               onBlur={() => setTouched((current) => ({ ...current, phone_number: true }))}
               error={showError('phone_number')}
               inputMode="numeric"
+              autoComplete="tel"
               maxLength={FIELD_LIMITS.clinicAdminPhoneNumber.max}
               hint="10 dígitos, sin prefijo."
               disabled={submitting}

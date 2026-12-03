@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PERMISSIONS, assignableRoles, can, getPermissions, roleChangeAccess, roleOptionsFor } from '../src/utils/permissions.js';
+import { PERMISSIONS, ROLE_PERMISSIONS, assignableRoles, can, getPermissions, roleChangeAccess, roleOptionsFor } from '../src/utils/permissions.js';
 
-const superAdmin = { id: 1, role_name: 'super_admin' };
-const admin = { id: 2, role_name: 'admin' };
-const otherAdmin = { id: 3, role_name: 'admin' };
-const dentist = { id: 4, role_name: 'odontologo' };
-const receptionist = { id: 5, role_name: 'recepcionista' };
+const superAdmin = { id: 1, role_name: 'super_admin', permissions: ROLE_PERMISSIONS.super_admin };
+const admin = { id: 2, role_name: 'admin', permissions: ROLE_PERMISSIONS.admin };
+const otherAdmin = { id: 3, role_name: 'admin', permissions: ROLE_PERMISSIONS.admin };
+const dentist = { id: 4, role_name: 'odontologo', permissions: ROLE_PERMISSIONS.odontologo };
+const receptionist = { id: 5, role_name: 'recepcionista', permissions: ROLE_PERMISSIONS.recepcionista };
 
 test('el bypass está desactivado: cada rol solo recibe sus permisos', () => {
   assert.equal(can(admin, PERMISSIONS.USERS_VIEW), true);
@@ -19,11 +19,10 @@ test('el bypass está desactivado: cada rol solo recibe sus permisos', () => {
   assert.equal(can(admin, 'unknown.permission'), false);
 });
 
-test('la matriz de referencia conserva los permisos definidos por rol', () => {
-  assert.ok(getPermissions(admin).includes(PERMISSIONS.AUDIT_VIEW));
-  assert.ok(getPermissions(superAdmin).includes(PERMISSIONS.CLINICS_REVIEW));
-  assert.ok(!getPermissions(admin).includes(PERMISSIONS.CLINICS_REVIEW));
-  assert.ok(!getPermissions(dentist).includes(PERMISSIONS.USERS_VIEW));
+test('no infiere permisos desde el rol cuando permissions[] no está presente', () => {
+  const adminWithoutPermissions = { role_name: 'admin' };
+  assert.deepEqual(getPermissions(adminWithoutPermissions), []);
+  assert.equal(can(adminWithoutPermissions, PERMISSIONS.AUDIT_VIEW), false);
 });
 
 test('la matriz clínica del odontólogo incluye agenda, historia y odontograma sin administración', () => {

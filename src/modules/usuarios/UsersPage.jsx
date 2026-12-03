@@ -10,11 +10,13 @@ import { useAsync } from '../../hooks/useAsync.js';
 import { usePermissions } from '../../hooks/usePermissions.js';
 import useSubscriptionReadOnly from '../../hooks/useSubscriptionReadOnly.js';
 import { changeUserRole, listUsers, setUserActive, updateUser } from '../../services/usersService.js';
+import { updateUserPermissions } from '../../services/userPermissionsService.js';
 import { getErrorMessage, getFieldErrors } from '../../utils/errors.js';
 import { ALL_ROLES, PERMISSIONS, roleLabel, roleOptionsFor } from '../../utils/permissions.js';
 import { PREVIEW_MODE } from '../../config/preview.js';
 import ChangeRoleDialog from './ChangeRoleDialog.jsx';
 import EditUserDialog from './EditUserDialog.jsx';
+import UserPermissionsDialog from './UserPermissionsDialog.jsx';
 import UsersTable from './UsersTable.jsx';
 
 const LIMIT = 10;
@@ -32,6 +34,7 @@ export default function UsersPage() {
   const [offset, setOffset] = useState(0);
 
   const [roleTarget, setRoleTarget] = useState(null);
+  const [permissionsTarget, setPermissionsTarget] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [activeTarget, setActiveTarget] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -81,10 +84,34 @@ export default function UsersPage() {
     setActiveTarget(user);
   }
 
+  function openPermissionsDialog(user) {
+    if (!can(PERMISSIONS.USERS_MANAGE_PERMISSIONS) || saving) return;
+    setDialogError('');
+    setDialogFieldErrors({});
+    setPermissionsTarget(user);
+  }
+
+  async function confirmPermissionsChange(changes) {
+    if (!permissionsTarget || saving || subscriptionReadOnly || !can(PERMISSIONS.USERS_MANAGE_PERMISSIONS)) return;
+    setSaving(true);
+    setDialogError('');
+    try {
+      await updateUserPermissions(permissionsTarget.id, changes);
+      toast.success(`Permisos de ${permissionsTarget.full_name} actualizados.`);
+      setPermissionsTarget(null);
+      await reload({ silent: true });
+    } catch (error) {
+      setDialogError(getErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   function closeDialogs() {
     if (saving) return;
     setRoleTarget(null);
     setEditTarget(null);
+    setPermissionsTarget(null);
     setActiveTarget(null);
     setDialogError('');
     setDialogFieldErrors({});
@@ -217,6 +244,7 @@ export default function UsersPage() {
               users={users}
               onChangeRole={openRoleDialog}
               onEdit={openEditDialog}
+              onManagePermissions={openPermissionsDialog}
               onToggleActive={openActiveDialog}
               readOnly={PREVIEW_MODE || subscriptionReadOnly}
             />
@@ -250,6 +278,15 @@ export default function UsersPage() {
         fieldErrors={dialogFieldErrors}
         readOnly={subscriptionReadOnly}
         onConfirm={confirmEdit}
+        onCancel={closeDialogs}
+      />
+
+      <UserPermissionsDialog
+        target={permissionsTarget}
+        loading={saving}
+        error={dialogError}
+        readOnly={PREVIEW_MODE || subscriptionReadOnly}
+        onConfirm={confirmPermissionsChange}
         onCancel={closeDialogs}
       />
 

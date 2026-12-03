@@ -3,6 +3,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import { TextField } from '../../components/FormField.jsx';
 import { validateEmail, validateFullName } from '../../utils/validators.js';
 import { FIELD_LIMITS, maxLengthFor } from '../../constants/fieldLimits.js';
+import { normalizePhone, validateContactPhone } from '../../utils/validators.js';
 import { validateProfessionalRegistry } from '../../utils/ministryFields.js';
 
 const EMPTY = { full_name: '', email: '', phone_number: '', professional_registry: '' };
@@ -26,8 +27,9 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
   if (!target) return null;
 
   const errors = {
-    full_name: values.full_name.trim() ? validateFullName(values.full_name) : '',
-    email: values.email.trim() ? validateEmail(values.email) : '',
+    full_name: values.full_name.trim() ? validateFullName(values.full_name, target.full_name) : '',
+    email: values.email.trim() ? validateEmail(values.email, FIELD_LIMITS.email, target.email) : '',
+    phone_number: validateContactPhone(values.phone_number, target.phone_number),
     professional_registry: target.role_name === 'odontologo'
       ? validateProfessionalRegistry(values.professional_registry)
       : '',
@@ -96,12 +98,12 @@ export default function EditUserDialog({ target, loading, error, fieldErrors = {
         value={values.phone_number}
         onChange={(event) => {
           setDismissedErrors((current) => ({ ...current, phone_number: true }));
-          setValues((v) => ({ ...v, phone_number: event.target.value }));
+          setValues((v) => ({ ...v, phone_number: normalizePhone(event.target.value) }));
         }}
         onBlur={() => setTouched((t) => ({ ...t, phone_number: true }))}
-        inputMode="tel"
+        inputMode="numeric"
         disabled={loading}
-        autoComplete="off"
+        autoComplete="tel"
         maxLength={maxLengthFor(FIELD_LIMITS.phoneNumber, target.phone_number)}
       />
       {target.role_name === 'odontologo' && (

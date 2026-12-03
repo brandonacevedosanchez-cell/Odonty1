@@ -1,16 +1,18 @@
 // Validaciones del formulario según el contrato (sección 6). Las del backend son las que mandan.
 
-import { PATIENT_DOCUMENT_NUMBER_PATTERN, PATIENT_MINOR_AGE } from '../constants/apiValues.js';
+import { PATIENT_MINOR_AGE } from '../constants/apiValues.js';
 import { FIELD_LIMITS, isOverLimit, maxLengthFor } from '../constants/fieldLimits.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function validateFullName(value) {
+export function validateFullName(value, initialValue = '') {
   const v = String(value ?? '').trim();
   const { min, max } = FIELD_LIMITS.fullName;
   if (!v) return 'El nombre completo es obligatorio.';
   if (v.length < min) return `El nombre debe tener al menos ${min} caracteres.`;
-  if (v.length > max) return `El nombre debe tener máximo ${max} caracteres.`;
+  if (v.length > max && v !== String(initialValue ?? '').trim()) {
+    return `El nombre debe tener máximo ${max} caracteres.`;
+  }
   return '';
 }
 
@@ -18,17 +20,23 @@ export function validateFullName(value) {
  * Nombres y apellidos del paciente. Cada parte tiene su tope y el total no
  * puede superar el máximo del nombre completo que guarda el backend.
  */
-export function validateNameParts(firstName, lastName) {
+export function validateNameParts(firstName, lastName, initialFirstName = '', initialLastName = '') {
   const first = String(firstName ?? '').trim();
   const last = String(lastName ?? '').trim();
-  if (first.length > FIELD_LIMITS.patientFirstName.max) {
+  const unchangedFirst = first === String(initialFirstName ?? '').trim();
+  const unchangedLast = last === String(initialLastName ?? '').trim();
+  if (first.length > FIELD_LIMITS.patientFirstName.max && !unchangedFirst) {
     return `El nombre debe tener máximo ${FIELD_LIMITS.patientFirstName.max} caracteres.`;
   }
-  if (last.length > FIELD_LIMITS.patientLastName.max) {
+  if (last.length > FIELD_LIMITS.patientLastName.max && !unchangedLast) {
     return `El apellido debe tener máximo ${FIELD_LIMITS.patientLastName.max} caracteres.`;
   }
   const full = [first, last].filter(Boolean).join(' ');
-  if (full.length > FIELD_LIMITS.patientFullName.max) {
+  const initialFull = [initialFirstName, initialLastName]
+    .map((value) => String(value ?? '').trim())
+    .filter(Boolean)
+    .join(' ');
+  if (full.length > FIELD_LIMITS.patientFullName.max && full !== initialFull) {
     return `El nombre completo (nombre + apellido) debe tener máximo ${FIELD_LIMITS.patientFullName.max} caracteres.`;
   }
   return '';
@@ -37,27 +45,31 @@ export function validateNameParts(firstName, lastName) {
 export function validateEmail(value, fieldLimit = FIELD_LIMITS.email, initialValue = '') {
   const v = String(value ?? '').trim();
   if (!v) return 'El correo electrónico es obligatorio.';
-  const max = maxLengthFor(fieldLimit, initialValue);
-  if (v.length > max) return `El correo electrónico debe tener máximo ${max} caracteres.`;
+  const max = Number(fieldLimit?.max ?? 0);
+  if (v.length > max && v !== String(initialValue ?? '').trim()) {
+    return `El correo electrónico debe tener máximo ${max} caracteres.`;
+  }
   if (!EMAIL_RE.test(v)) return 'Ingresa un correo electrónico válido.';
   return '';
 }
 
-export function validateDocument(value) {
+export function validateDocument(value, initialValue = '') {
   const v = String(value ?? '').trim();
   if (!v) return 'El número de documento es obligatorio.';
-  if (v.length > FIELD_LIMITS.userDocumentNumber.max) {
+  if (v.length > FIELD_LIMITS.userDocumentNumber.max && v !== String(initialValue ?? '').trim()) {
     return `El documento debe tener máximo ${FIELD_LIMITS.userDocumentNumber.max} caracteres.`;
   }
+  if (!/^[a-zA-Z0-9]+$/.test(v)) return 'El documento solo puede contener letras y números.';
   return '';
 }
 
 /** PatientRegisterIn exige ^[0-9]{6,10}$ para el documento del paciente. */
-export function validatePatientDocument(value) {
+export function validatePatientDocument(value, initialValue = '') {
   const v = String(value ?? '').trim();
   if (!v) return 'El número de documento es obligatorio.';
   const { min, max } = FIELD_LIMITS.patientDocumentNumber;
-  if (!PATIENT_DOCUMENT_NUMBER_PATTERN.test(v)) {
+  const isUnchangedLegacyValue = v === String(initialValue ?? '') && v.length > max;
+  if (!/^\d+$/.test(v) || v.length < min || (v.length > max && !isUnchangedLegacyValue)) {
     return `El documento debe tener entre ${min} y ${max} dígitos.`;
   }
   return '';
@@ -98,15 +110,16 @@ export function isMinor(birthDate, today = new Date()) {
 
 /**
  * Texto opcional con máximo. Acepta un límite de `FIELD_LIMITS` o un número.
- * Si se pasa `initialValue` y el valor guardado ya supera el tope `ui`, se
- * respeta esa longitud para no bloquear la edición.
+ * Si se pasa `initialValue`, un valor guardado que ya supera el tope se permite
+ * únicamente si se conserva sin cambios.
  */
 export function validateOptionalText(value, limitOrMax, label, initialValue = '') {
   const v = String(value ?? '');
-  const maxLength = typeof limitOrMax === 'object' && limitOrMax !== null
-    ? maxLengthFor(limitOrMax, initialValue)
-    : Number(limitOrMax);
-  if (v.length > maxLength) return `${label} debe tener máximo ${maxLength} caracteres.`;
+  const fieldLimit = typeof limitOrMax === 'object' && limitOrMax !== null
+    ? limitOrMax
+    : { max: Number(limitOrMax) };
+  const maxLength = Number(fieldLimit.max ?? 0);
+  if (isOverLimit(v, fieldLimit, initialValue)) return `${label} debe tener máximo ${maxLength} caracteres.`;
   return '';
 }
 
@@ -141,39 +154,75 @@ export function validateSearchQuery(value) {
 /** `true` si un valor supera el tope efectivo; útil para topes `ui`. */
 export function validateFieldLimit(value, fieldLimit, label, initialValue = '') {
   if (isOverLimit(value, fieldLimit, initialValue)) {
-    return `${label} debe tener máximo ${maxLengthFor(fieldLimit, initialValue)} caracteres.`;
+    return `${label} debe tener máximo ${fieldLimit.max} caracteres.`;
   }
   return '';
 }
 
-/** Quita espacios, guiones y el prefijo +57 opcional. */
+/** Normaliza celulares colombianos para que el formulario solo maneje 10 dígitos nacionales. */
 export function normalizePhone(value) {
-  const compact = String(value ?? '').replace(/[\s-]/g, '');
-  return compact.startsWith('+57') ? compact.slice(3) : compact;
+  const raw = String(value ?? '').trim();
+  const national = raw.startsWith('+57') ? raw.slice(3) : raw;
+  return national.replace(/\D/g, '').slice(0, FIELD_LIMITS.phoneNumber.max);
 }
 
-export function validatePhone(value) {
+export function normalizePatientDocument(value, initialValue = '') {
+  const max = maxLengthFor(FIELD_LIMITS.patientDocumentNumber, initialValue);
+  return String(value ?? '').replace(/\D/g, '').slice(0, max);
+}
+
+export function normalizeAlphanumericDocument(
+  value,
+  fieldLimit = FIELD_LIMITS.userDocumentNumber,
+  initialValue = '',
+) {
+  const max = maxLengthFor(fieldLimit, initialValue);
+  return String(value ?? '')
+    .replace(/[^a-zA-Z0-9]/g, '')
+    .slice(0, max);
+}
+
+export function normalizeDigits(value, maxLength) {
+  return String(value ?? '').replace(/\D/g, '').slice(0, maxLength);
+}
+
+export function normalizeMoneyInput(value, fieldLimit = FIELD_LIMITS.moneyAmount) {
+  const raw = String(value ?? '').replace(/,/g, '.').replace(/[^\d.]/g, '');
+  if (!raw) return '';
+  const decimalIndex = raw.indexOf('.');
+  const integer = (decimalIndex < 0 ? raw : raw.slice(0, decimalIndex))
+    .slice(0, fieldLimit.maxIntegerDigits);
+  const fraction = decimalIndex < 0
+    ? ''
+    : raw.slice(decimalIndex + 1).replace(/\./g, '').slice(0, fieldLimit.decimalPlaces);
+  return decimalIndex < 0 ? integer : `${integer || '0'}.${fraction}`;
+}
+
+export function validatePhone(value, initialValue = '') {
   const v = String(value ?? '').trim();
   if (!v) return 'El teléfono es obligatorio.';
+  if (v === String(initialValue ?? '').trim() && v.length > FIELD_LIMITS.phoneNumber.max) return '';
   if (!/^\+?[\d\s-]+$/.test(v)) return 'El teléfono solo puede contener números.';
   if (v.startsWith('+') && !v.replace(/[\s-]/g, '').startsWith('+57')) {
     return 'Solo se acepta el prefijo +57.';
   }
-  if (!/^\d{10}$/.test(normalizePhone(v))) return 'El teléfono debe tener 10 dígitos (con o sin +57).';
+  const rawDigits = v.replace(/\D/g, '');
+  const hasCountryPrefix = v.startsWith('+57');
+  const validDigitCount = hasCountryPrefix
+    ? rawDigits.length === 12 && rawDigits.startsWith('57')
+    : rawDigits.length === 10;
+  if (!validDigitCount || !/^\d{10}$/.test(normalizePhone(v))) {
+    return 'El teléfono debe tener 10 dígitos (con o sin +57).';
+  }
   return '';
 }
 
-/** Teléfono de contacto de la cuenta: más flexible que el celular de 10 dígitos. */
-export function validateContactPhone(value) {
+/** Teléfono de contacto de la cuenta: celular colombiano de 10 dígitos. */
+export function validateContactPhone(value, initialValue = '') {
   const v = String(value ?? '').trim();
   if (!v) return '';
-  const min = 7;
-  const max = FIELD_LIMITS.phoneNumber.max;
-  if (v.length > max) return `El teléfono debe tener máximo ${max} caracteres.`;
-  if (!/^[+\d][\d\s()-]+$/.test(v) || v.replace(/\D/g, '').length < min) {
-    return `Ingresa un teléfono válido (entre ${min} y ${max} caracteres).`;
-  }
-  return '';
+  if (v === String(initialValue ?? '').trim() && v.length > FIELD_LIMITS.phoneNumber.max) return '';
+  return validatePhone(v);
 }
 
 export function validateRole(value, allowedRoles) {
