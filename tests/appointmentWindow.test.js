@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   appointmentInstant,
+  appointmentWindowLabel,
   evaluateRegistrationWindow,
   formatBogotaDateTime,
   getRegistrationWindow,
+  isAppointmentSelectable,
 } from '../src/utils/appointmentWindow.js';
 
 const appointment = (overrides = {}) => ({
@@ -67,4 +69,14 @@ test('sin end_time no se puede calcular el cierre y decide el backend', () => {
 
 test('formatea en hora de Bogotá sin importar la zona del equipo', () => {
   assert.equal(formatBogotaDateTime(new Date('2026-11-20T20:30:00Z')), '2026-11-20 a las 15:30');
+});
+
+test('los selectores excluyen canceladas y marcan las citas fuera de horario', () => {
+  assert.equal(isAppointmentSelectable(appointment()), true);
+  assert.equal(isAppointmentSelectable(appointment({ status: 'cancelada' })), false);
+  assert.equal(isAppointmentSelectable(appointment({ status: 'no_asistio' })), false);
+
+  const now = new Date('2026-11-20T15:00:00Z'); // 10:00 en Bogotá: dentro
+  assert.equal(appointmentWindowLabel(appointment(), now), '');
+  assert.equal(appointmentWindowLabel(appointment(), new Date('2026-11-20T12:00:00Z')), 'fuera de horario');
 });

@@ -19,7 +19,8 @@ import {
   listClinicalHistory,
 } from '../../services/clinicalHistoryService.js';
 import { listPatients } from '../../services/patientsService.js';
-import { evaluateRegistrationWindow } from '../../utils/appointmentWindow.js';
+import { appointmentListParams } from '../../utils/appointmentScope.js';
+import { appointmentWindowLabel, evaluateRegistrationWindow, isAppointmentSelectable } from '../../utils/appointmentWindow.js';
 import { isValidCie10Code, normalizeCie10Code } from '../../utils/cie10.js';
 import { getErrorMessage, getFieldErrors, getFormErrorMessage } from '../../utils/errors.js';
 import { formatDateTime } from '../../utils/format.js';
@@ -67,7 +68,7 @@ function patientLabel(patient) {
 
 export default function ClinicalHistoryPage() {
   const toast = useToast();
-  const { can } = usePermissions();
+  const { can, user } = usePermissions();
   const subscriptionReadOnly = useSubscriptionReadOnly();
   const canView = can(PERMISSIONS.CLINICAL_HISTORY_VIEW);
   const canCreate = can(PERMISSIONS.CLINICAL_HISTORY_CREATE);
@@ -108,13 +109,23 @@ export default function ClinicalHistoryPage() {
   const pages = Math.max(1, Math.ceil(total / LIMIT));
   const page = Math.floor(offset / LIMIT) + 1;
 
+  // El odontólogo solo puede seleccionar sus propias citas (el backend da 403
+  // si intenta registrar una consulta sobre la cita de otro odontólogo).
+  const appointmentParams = useMemo(
+    () => appointmentListParams(user, { patientId: selected?.id }),
+    [user, selected?.id],
+  );
   const appointmentsQuery = useAsync(
-    () => listAppointments({ patientId: selected?.id }),
-    { enabled: Boolean(selected?.id) && formOpen, deps: [selected?.id, formOpen] },
+    () => listAppointments(appointmentParams),
+    { enabled: Boolean(selected?.id) && formOpen, deps: [appointmentParams, formOpen] },
   );
   const appointments = useMemo(
     () => (Array.isArray(appointmentsQuery.data) ? appointmentsQuery.data : []),
     [appointmentsQuery.data],
+  );
+  const selectableAppointments = useMemo(
+    () => appointments.filter(isAppointmentSelectable),
+    [appointments],
   );
   const selectedAppointment = useMemo(
     () => appointments.find((appointment) => String(appointment.id) === String(values.appointment_id)) ?? null,
@@ -350,16 +361,20 @@ export default function ClinicalHistoryPage() {
                   required
                 >
                   <option value="">Selecciona una cita</option>
-                  {appointments.map((appointment) => (
-                    <option key={appointment.id} value={appointment.id}>
-                      {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)} · {appointment.reason || 'Sin motivo'} · {appointmentStatusLabel(appointment.status)}
-                    </option>
-                  ))}
+                  {selectableAppointments.map((appointment) => {
+                    const windowLabel = appointmentWindowLabel(appointment);
+                    return (
+                      <option key={appointment.id} value={appointment.id}>
+                        {String(appointment.scheduled_date ?? '').slice(0, 10)} {String(appointment.start_time ?? '').slice(0, 5)} · {appointment.reason || 'Sin motivo'} · {appointmentStatusLabel(appointment.status)}
+                        {windowLabel ? ` · ${windowLabel}` : ''}
+                      </option>
+                    );
+                  })}
                 </select>
                 <FieldError error={fieldErrors.appointment_id} />
                 {appointmentsQuery.loading && <span className="field__hint">Cargando citas del paciente…</span>}
-                {!appointmentsQuery.loading && appointments.length === 0 && (
-                  <span className="field__hint">No hay citas disponibles. Crea una cita antes de registrar la consulta.</span>
+                {!appointmentsQuery.loading && selectableAppointments.length === 0 && (
+                  <span className="field__hint">No hay citas activas disponibles. Crea una cita antes de registrar la consulta.</span>
                 )}
               </label>
               {registrationWindow && !registrationWindow.allowed && (

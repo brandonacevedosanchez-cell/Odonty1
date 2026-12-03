@@ -49,13 +49,14 @@ const clean = (payload) =>
  * GET /appointments (permiso appointments.view). Devuelve list[AppointmentOut].
  * Query opcional: scheduled_date, dentist_id, patient_id.
  */
-export const listAppointments = ({ scheduledDate, dentistId, patientId } = {}) =>
+export const listAppointments = ({ scheduledDate, dentistId, patientId, signal } = {}) =>
   request(
     `/appointments${buildQuery({
       scheduled_date: scheduledDate,
       dentist_id: dentistId,
       patient_id: patientId,
     })}`,
+    { signal },
   );
 
 /**
